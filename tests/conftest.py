@@ -28,7 +28,9 @@ def session():
 
 @pytest.fixture
 def night12(session):
-    return session.exec(select(Night).where(Night.title == "Night 12")).one()
+    from seed import demo_ids
+    return session.exec(select(Night).where(Night.title == "Night 12",
+                                            Night.masjid_id == demo_ids(session)["masjid_id"])).one()
 
 
 @pytest.fixture

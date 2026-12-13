@@ -11,7 +11,7 @@
     <div class="d-flex justify-content-between flex-wrap gap-2">
       <div>
         <strong>{{ n.title }}</strong> {{ status(n.status) }}<br>
-        <span class="bl-muted">{{ n.date|d }} · {{ dish(n) }} · {{ n.price|rs }} per plate</span>
+        <span class="bl-muted">{{ n.date|d }} · {{ dish(n) }} · {{ n.price|money(masjid.currency) }} per plate</span>
       </div>
       <div class="text-end">
         <div><strong>{{ c.verified }}</strong> verified · {{ c.pending + c.held }} pending · {{ c.open }} open / {{ n.target }}</div>

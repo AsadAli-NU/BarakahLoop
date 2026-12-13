@@ -4,7 +4,7 @@
 {% block content %}
 <div class="bl-card mx-auto" style="max-width: 560px">
   <h1 class="h4">Upload your receipt</h1>
-  <p class="bl-muted">{{ d.plates_requested }} plates for {{ night.title }} · {{ d.amount|rs }} · {{ status(d.status) }}
+  <p class="bl-muted">{{ d.plates_requested }} plates for {{ night.title }} · {{ d.amount|money(masjid.currency) }} · {{ status(d.status) }}
     {% if d.status == 'Held' %}<br><span data-until="{{ d.held_until.isoformat() }}"></span>{% endif %}</p>
   {% if d.status == 'Rejected' %}
     <div class="alert alert-danger">Rejected: {{ d.reject_reason }}<br>You can resubmit once with a corrected receipt.</div>

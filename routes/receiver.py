@@ -5,7 +5,7 @@ from sqlmodel import Session, select
 import services as sv
 from database import get_session
 from models import LeftoverPost, Masjid, Night, Reservation
-from web import flash, go, render, require_role
+from web import flash, go, render, require_role, visitor_country
 
 router = APIRouter(prefix="/receiver")
 
@@ -24,12 +24,16 @@ def post_info(session: Session, post: LeftoverPost) -> dict:
 
 # ---------------- Leftover feed ----------------
 @router.get("")
-def feed(request: Request, session: Session = Depends(get_session)):
+def feed(request: Request, session: Session = Depends(get_session), country: str = "all"):
     receiver(request)
     sv.expire_reservations(session)
     posts = session.exec(select(LeftoverPost).order_by(LeftoverPost.collect_by)).all()
     live = [post_info(session, p) for p in posts if sv.post_is_live(session, p)]
-    return render(request, "receiver/feed.html", posts=live)
+    if country != "all":
+        live = [i for i in live if i["masjid"].country == country]
+    live = sv.own_country_first(live, lambda i: i["masjid"].country, visitor_country(request))
+    return render(request, "receiver/feed.html", posts=live, filter_country=country,
+                  filter_options=sv.countries_with_masjids(session))
 
 
 # ---------------- Reserve ----------------
@@ -42,26 +46,26 @@ def reserve_form(post_id: int, request: Request, session: Session = Depends(get_
         flash(request, "This food is no longer available.", "warning")
         return go("/receiver")
     return render(request, "receiver/reserve.html", **post_info(session, post), phone=phone,
-                  is_group=bool(phone) and sv.is_approved_group(session, sv.clean_phone(phone)))
+                  is_group=bool(phone) and sv.is_approved_group(session, phone))
 
 
 @router.post("/post/{post_id}")
 def reserve_submit(post_id: int, request: Request, session: Session = Depends(get_session),
-                   phone: str = Form(...), servings: int = Form(...)):
+                   phone: str = Form(...), servings: int = Form(...), phone_country: str = Form("PK")):
     receiver(request)
     try:
-        r = sv.reserve(session, post_id, phone, servings)
+        r = sv.reserve(session, post_id, phone, servings, phone_country)
     except sv.RuleError as e:
         flash(request, str(e), "danger")
         return go(f"/receiver/post/{post_id}")
-    request.session["phone"] = phone  # remembered for next time
+    request.session["phone"] = r.phone  # remembered for next time (international form)
     flash(request, "Reserved! Show this code at the masjid.")
     return go(f"/receiver/reservation/{r.id}")
 
 
 # ---------------- My reservations ----------------
 def my_reservations_query(phone: str):
-    return select(Reservation).where(Reservation.phone == sv.clean_phone(phone)).order_by(Reservation.id.desc())
+    return select(Reservation).where(Reservation.phone == phone).order_by(Reservation.id.desc())
 
 
 @router.get("/reservations")
@@ -80,7 +84,7 @@ def reservation_page(rid: int, request: Request, session: Session = Depends(get_
     phone = receiver(request)
     sv.expire_reservations(session)
     r = session.get(Reservation, rid)
-    if r is None or r.phone != sv.clean_phone(phone):
+    if r is None or r.phone != phone:
         flash(request, "Reservation not found.", "warning")
         return go("/receiver/reservations")
     return render(request, "receiver/reservation.html", r=r, can_rate=sv.can_rate_reservation(session, r),
@@ -93,7 +97,7 @@ def rate(rid: int, request: Request, session: Session = Depends(get_session),
     phone = receiver(request)
     r = session.get(Reservation, rid)
     try:
-        if r is None or r.phone != sv.clean_phone(phone):
+        if r is None or r.phone != phone:
             raise sv.RuleError("Reservation not found.")
         sv.rate_reservation(session, r, stars, comment)
         flash(request, "Thank you for your feedback!")

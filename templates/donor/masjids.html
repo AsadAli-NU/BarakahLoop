@@ -4,15 +4,17 @@
 {% block content %}
 <h1 class="h3">Sponsor iftar plates</h1>
 <p class="bl-muted">Pick a masjid to see which nights still need plates.</p>
-<div class="row g-3">
+{% include "_filters.html" %}
+<div class="row g-3" id="nearList">
 {% for c in cards %}
-  <div class="col-12 col-md-6">
+  <div class="col-12 col-md-6" {% if c.masjid.lat is not none %}data-lat="{{ c.masjid.lat }}" data-lon="{{ c.masjid.lon }}"{% endif %}>
     <a class="bl-card-link" href="/donor/masjid/{{ c.masjid.id }}"><div class="bl-card h-100">
       <div class="d-flex justify-content-between align-items-start gap-2">
         <h2 class="h5 mb-1">{{ c.masjid.name }}</h2>
         {% if c.is_new %}<span class="badge-new" title="New on the app">NEW</span>{% endif %}
       </div>
-      <div class="bl-muted">{{ c.masjid.area }}</div>
+      <div class="bl-muted">📍 {{ c.masjid.area }}, {{ country_name(c.masjid.country) }}</div>
+      <div class="small bl-distance text-success"></div>
       <div class="d-flex gap-4 mt-3">
         <div><div class="bl-stat">{{ "{:,}".format(c.plates_served) }}</div><div class="small bl-muted">plates served</div></div>
         <div>{% if c.rating %}<div class="bl-stat">{{ c.rating }}</div><div class="small">{{ stars(c.rating) }} ({{ c.rating_count }})</div>
@@ -21,7 +23,8 @@
     </div></a>
   </div>
 {% else %}
-  <div class="col-12"><div class="bl-card">{{ empty('🕌', 'No masjids yet.') }}</div></div>
+  <div class="col-12"><div class="bl-card">{{ empty('🕌', 'No masjids in this country yet. Try "All countries".') }}</div></div>
 {% endfor %}
 </div>
 {% endblock %}
+{% block scripts %}<script src="/static/js/nearme.js"></script>{% endblock %}

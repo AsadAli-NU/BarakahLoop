@@ -5,7 +5,7 @@
   <a href="/receiver">← All food</a>
   <h1 class="h4 mt-2">{{ post.dish }}</h1>
   <p class="bl-muted mb-1">{{ masjid.name }} · 📍 {{ post.pickup_place }}</p>
-  <p class="mb-3"><strong>{{ c.public_left }}</strong> servings left · collect by <strong>{{ post.collect_by|dt }}</strong></p>
+  <p class="mb-3"><strong>{{ c.public_left }}</strong> servings left · collect by <strong>{{ post.collect_by|local(masjid) }}</strong></p>
   {% if can_reserve %}
   <form method="post" action="/receiver/post/{{ post.id }}">
     <div class="mb-3">
@@ -17,8 +17,15 @@
     </div>
     <div class="mb-3">
       <label class="form-label" for="phone">Your phone number</label>
-      <input class="form-control" id="phone" name="phone" type="tel" inputmode="tel" required
-             placeholder="0300-1234567" value="{{ phone }}">
+      <div class="input-group">
+        <select class="form-select" name="phone_country" aria-label="Country code" style="max-width: 9.5rem">
+          {% for code, c in countries.items()|sort(attribute='1.0') %}
+            <option value="{{ code }}" {% if code == country %}selected{% endif %}>{{ code }} +{{ c[1] }}</option>
+          {% endfor %}
+        </select>
+        <input class="form-control" id="phone" name="phone" type="tel" inputmode="tel" required autocomplete="tel"
+               placeholder="300 1234567" value="{{ phone }}">
+      </div>
       <div class="form-text">Only the masjid uses it, to match your code. Donors never see it.</div>
     </div>
     <button class="btn btn-gold btn-lg w-100">Reserve and get my code</button>

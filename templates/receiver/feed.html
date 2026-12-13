@@ -4,19 +4,22 @@
 {% block content %}
 <h1 class="h3">Iftar food to collect</h1>
 <p class="bl-muted">Reserve servings, get a code, and collect them yourself at the masjid. No delivery.</p>
+{% include "_filters.html" %}
+<div id="nearList">
 {% for i in posts %}
-  <div class="bl-card">
+  <div class="bl-card" {% if i.masjid.lat is not none %}data-lat="{{ i.masjid.lat }}" data-lon="{{ i.masjid.lon }}"{% endif %}>
     <div class="d-flex justify-content-between flex-wrap gap-2">
       <div>
         <h2 class="h5 mb-1">{{ i.post.dish }}</h2>
-        <div class="bl-muted">{{ i.masjid.name }}</div>
+        <div class="bl-muted">{{ i.masjid.name }} · {{ country_name(i.masjid.country) }}</div>
         <div class="small mt-1">📍 {{ i.post.pickup_place }}</div>
+        <div class="small bl-distance text-success"></div>
       </div>
       <div class="text-end"><div class="bl-stat">{{ i.c.public_left }}</div><div class="small bl-muted">servings left</div></div>
     </div>
     <div class="row g-2 mt-2 small">
-      <div class="col-6">Reserve by<br><strong>{{ i.post.reserve_by|dt }}</strong></div>
-      <div class="col-6">Collect by<br><strong>{{ i.post.collect_by|dt }}</strong></div>
+      <div class="col-6">Reserve by<br><strong>{{ i.post.reserve_by|local(i.masjid) }}</strong></div>
+      <div class="col-6">Collect by<br><strong>{{ i.post.collect_by|local(i.masjid) }}</strong></div>
     </div>
     {% if i.can_reserve %}
       <a href="/receiver/post/{{ i.post.id }}" class="btn btn-gold btn-lg w-100 mt-3">Reserve</a>
@@ -27,4 +30,6 @@
 {% else %}
   <div class="bl-card">{{ empty('🍲', 'No food to collect right now. Masjids post leftovers after iftar, so check back then.') }}</div>
 {% endfor %}
+</div>
 {% endblock %}
+{% block scripts %}<script src="/static/js/nearme.js"></script>{% endblock %}

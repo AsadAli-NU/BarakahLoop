@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="bl-card mx-auto" style="max-width: 680px">
+  <h1 class="h4">Masjid settings</h1>
+  <p class="bl-muted">Where you are, which currency you use, and how donors can pay you directly.</p>
+  <form method="post" action="/masjid/settings">
+    <h2 class="h6 mt-3">Location</h2>
+    <div class="row g-3">
+      <div class="col-12"><label class="form-label" for="address">Address</label>
+        <input class="form-control" id="address" name="address" value="{{ masjid.address }}" required></div>
+      <div class="col-6"><label class="form-label" for="city">City</label>
+        <input class="form-control" id="city" name="city" value="{{ masjid.city }}" required></div>
+      <div class="col-6"><label class="form-label" for="country">Country</label>
+        <select class="form-select" id="country" name="country">
+          {% for code, c in countries.items()|sort(attribute='1.0') %}<option value="{{ code }}" {% if code == masjid.country %}selected{% endif %}>{{ c[0] }}</option>{% endfor %}
+        </select></div>
+      <div class="col-6"><label class="form-label" for="lat">Latitude</label>
+        <input class="form-control" id="lat" name="lat" inputmode="decimal" value="{{ masjid.lat if masjid.lat is not none else '' }}"></div>
+      <div class="col-6"><label class="form-label" for="lon">Longitude</label>
+        <input class="form-control" id="lon" name="lon" inputmode="decimal" value="{{ masjid.lon if masjid.lon is not none else '' }}"></div>
+      <div class="col-12">
+        <button type="button" class="btn btn-sm btn-outline-success" onclick="useMyLocation(this)">📍 Use this device's location</button>
+        <span class="small bl-muted ms-2" id="locStatus">Lets people sort by "Near me".</span>
+      </div>
+    </div>
+
+    <h2 class="h6 mt-4">Currency</h2>
+    <select class="form-select" name="currency" style="max-width: 14rem" {% if currency_locked %}disabled{% endif %} aria-label="Currency">
+      {% for cur in currencies %}<option {% if cur == masjid.currency %}selected{% endif %}>{{ cur }}</option>{% endfor %}
+    </select>
+    {% if currency_locked %}<input type="hidden" name="currency" value="{{ masjid.currency }}">
+      <div class="form-text">Locked after the first donation, so past amounts stay correct.</div>{% endif %}
+
+    <h2 class="h6 mt-4">Payment details (donors pay you directly)</h2>
+    <div class="row g-3">
+      <div class="col-12 col-md-6"><label class="form-label" for="account_title">Account title</label>
+        <input class="form-control" id="account_title" name="account_title" value="{{ masjid.account_title }}"></div>
+      <div class="col-12 col-md-6"><label class="form-label" for="bank_name">Bank</label>
+        <input class="form-control" id="bank_name" name="bank_name" value="{{ masjid.bank_name }}"></div>
+      <div class="col-12 col-md-8"><label class="form-label" for="iban">IBAN <span class="bl-muted">(for international transfers)</span></label>
+        <input class="form-control" id="iban" name="iban" value="{{ masjid.iban|iban }}" placeholder="e.g. PK36 SCBL 0000 0011 2345 6702" autocomplete="off"></div>
+      <div class="col-12 col-md-4"><label class="form-label" for="swift">SWIFT / BIC</label>
+        <input class="form-control" id="swift" name="swift" value="{{ masjid.swift }}" placeholder="8 or 11 characters"></div>
+      <div class="col-12"><label class="form-label" for="local_wallets">Local payment options</label>
+        <input class="form-control" id="local_wallets" name="local_wallets" value="{{ masjid.local_wallets }}" placeholder="e.g. Raast ID, Easypaisa, JazzCash, DuitNow, Interac"></div>
+    </div>
+    <div class="form-text">We check the IBAN for typos. BarakahLoop never holds money.</div>
+    <button class="btn btn-bl mt-4">Save settings</button>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  function useMyLocation(btn) {
+    const s = document.getElementById('locStatus');
+    if (!navigator.geolocation) { s.textContent = 'This browser cannot share location.'; return; }
+    s.textContent = 'Finding location…';
+    navigator.geolocation.getCurrentPosition(p => {
+      document.getElementById('lat').value = p.coords.latitude.toFixed(5);
+      document.getElementById('lon').value = p.coords.longitude.toFixed(5);
+      s.textContent = 'Location filled in. Press Save settings.';
+    }, () => s.textContent = 'Location was not shared. You can type it instead.', { timeout: 10000 });
+  }
+</script>
+{% endblock %}

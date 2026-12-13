@@ -24,8 +24,9 @@
       <label class="form-check-label" for="hide_name">Hide my name (show "Anonymous donor")</label>
     </div>
     <div class="bl-card mb-3 bl-soft-box">
-      <div class="d-flex justify-content-between"><span><span id="n">10</span> plates × {{ night.price|rs }}</span>
+      <div class="d-flex justify-content-between"><span><span id="n">10</span> plates × {{ night.price|money(masjid.currency) }}</span>
         <strong id="total"></strong></div>
+      <div class="text-end small bl-muted" id="approxTotal"></div>
     </div>
     <button class="btn btn-gold btn-lg w-100">Hold these plates for 2 hours</button>
   </form>
@@ -39,11 +40,15 @@
 <script>
   // Live total: plates x price
   const price = {{ night.price }}, max = {{ c.open }};
+  const symbol = {{ (1|money(masjid.currency))[:-1]|tojson }};
+  const rate = {{ (rate_to_view or 0)|tojson }}, viewSymbol = {{ ((1|money(view_currency))[:-1])|tojson }};
   function updateTotal() {
     const p = document.getElementById('plates');
     const n = Math.max(0, Math.min(max, parseInt(p.value || 0)));
     document.getElementById('n').textContent = n;
-    document.getElementById('total').textContent = 'Rs ' + (n * price).toLocaleString('en-US');
+    document.getElementById('total').textContent = symbol + (n * price).toLocaleString('en-US');
+    document.getElementById('approxTotal').textContent =
+      rate ? '≈ ' + viewSymbol + (n * price * rate).toLocaleString('en-US', { maximumFractionDigits: 2 }) : '';
   }
   function step(d) {
     const p = document.getElementById('plates');

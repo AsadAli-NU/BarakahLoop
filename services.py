@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from sqlmodel import Session, func, select, text
 
+from countries import normalize_phone
 from models import (
     ActivityLog, ApprovedGroup, Donation, DonationStatus, Feedback, LeftoverPost,
     Masjid, Night, NightStatus, Notification, Reservation, ReservationStatus, User,
@@ -348,9 +349,9 @@ MAX_SERVINGS_GROUP = 20   # Approved group phone
 EXTENSION_MINUTES = 10
 
 
-def clean_phone(phone: str) -> str:
-    """Keep digits only, so '0300-0000000' and '03000000000' match."""
-    return "".join(ch for ch in phone if ch.isdigit())
+def clean_phone(phone: str, country: str = "PK") -> str:
+    """International form, e.g. '0300-0000000' (Pakistan) -> '+923000000000'. '' if not valid."""
+    return normalize_phone(phone, country) or ""
 
 
 def expire_reservations(session: Session) -> None:
@@ -417,7 +418,7 @@ def create_post(session: Session, masjid_id: int, *, night_id: int, dish: str, t
 
 
 def is_approved_group(session: Session, phone: str) -> bool:
-    return any(clean_phone(g.phone) == phone for g in session.exec(select(ApprovedGroup)).all())
+    return session.exec(select(ApprovedGroup).where(ApprovedGroup.phone == phone)).first() is not None
 
 
 def new_code(session: Session) -> str:
@@ -428,7 +429,7 @@ def new_code(session: Session) -> str:
             return code
 
 
-def reserve(session: Session, post_id: int, phone: str, servings: int) -> Reservation:
+def reserve(session: Session, post_id: int, phone: str, servings: int, country: str = "PK") -> Reservation:
     """Reserve servings ATOMICALLY.
 
     The first statement is a dummy UPDATE on the post row. In SQLite that takes the
@@ -437,9 +438,9 @@ def reserve(session: Session, post_id: int, phone: str, servings: int) -> Reserv
     last servings can succeed; the other gets 'Not available'.
     """
     expire_reservations(session)
-    phone = clean_phone(phone)
-    if len(phone) < 10:
-        raise RuleError("Enter a valid phone number, e.g. 0300-1234567.")
+    phone = clean_phone(phone, country)
+    if not phone:
+        raise RuleError("Enter a valid phone number, e.g. 0300 1234567 or +44 7700 900123.")
     limit = MAX_SERVINGS_GROUP if is_approved_group(session, phone) else MAX_SERVINGS
     if servings < 1 or servings > limit:
         raise RuleError(f"You can reserve 1 to {limit} servings.")
@@ -581,3 +582,75 @@ def rate_reservation(session: Session, reservation: Reservation, stars: int, com
         raise RuleError("You can rate once, after collecting your food.")
     masjid_id = post_masjid_id(session, session.get(LeftoverPost, reservation.post_id))
     add_feedback(session, masjid_id, "receiver", f"reservation:{reservation.id}", stars, comment)
+
+
+# ================= International: countries, sorting, payment settings =================
+def countries_with_masjids(session: Session) -> list[str]:
+    return sorted({m.country for m in session.exec(select(Masjid).where(Masjid.approved == True)).all()})  # noqa: E712
+
+
+def own_country_first(items: list, country_of, visitor_country: str) -> list:
+    """Put things in the visitor's own country first, keep the rest in order."""
+    return sorted(items, key=lambda i: country_of(i) != visitor_country)
+
+
+def masjid_has_donations(session: Session, masjid_id: int) -> bool:
+    return session.exec(select(Donation).join(Night).where(Night.masjid_id == masjid_id)).first() is not None
+
+
+def update_masjid_settings(session: Session, masjid: Masjid, *, address: str, city: str, country: str,
+                           currency: str, lat: float | None, lon: float | None, account_title: str,
+                           bank_name: str, iban: str, swift: str, local_wallets: str) -> None:
+    """Masjid edits its location, currency and payment details."""
+    from countries import COUNTRIES, CURRENCIES, iban_is_valid
+    if country not in COUNTRIES:
+        raise RuleError("Choose a country from the list.")
+    if currency not in CURRENCIES:
+        raise RuleError("Choose a currency from the list.")
+    if currency != masjid.currency and masjid_has_donations(session, masjid.id):
+        raise RuleError("The currency is locked after the first donation, so past amounts stay correct.")
+    if (lat is None) != (lon is None) or (lat is not None and not (-90 <= lat <= 90 and -180 <= lon <= 180)):
+        raise RuleError("Location must have both latitude and longitude, or neither.")
+    iban = iban.replace(" ", "").upper()
+    if iban and not iban_is_valid(iban):
+        raise RuleError("That IBAN does not look right. Please check it for typos.")
+    swift = swift.replace(" ", "").upper()
+    if swift and not (len(swift) in (8, 11) and swift[:6].isalpha() and swift.isalnum()):
+        raise RuleError("A SWIFT / BIC code has 8 or 11 letters and numbers, e.g. ABCDPKKA.")
+    if not (iban or local_wallets.strip() or bank_name.strip()):
+        raise RuleError("Add at least one way for donors to pay (IBAN, bank or local option).")
+    masjid.address, masjid.city, masjid.country, masjid.currency = address.strip(), city.strip(), country, currency
+    masjid.lat, masjid.lon = lat, lon
+    masjid.account_title, masjid.bank_name, masjid.iban = account_title.strip(), bank_name.strip(), iban
+    masjid.swift, masjid.local_wallets = swift, local_wallets.strip()
+    session.add(masjid)
+    log(session, masjid.id, "Edit settings", f"{city}, {country}, {currency}")
+    session.commit()
+
+
+# ================= Optional sign-in (name + phone, no password) =================
+def sign_in(session: Session, name: str, phone: str, country: str) -> dict:
+    """Checks the details and returns what we keep in the session. No password: this is a demo."""
+    from countries import COUNTRIES
+    name = " ".join(name.split())[:60]
+    if not name:
+        raise RuleError("Please enter your name.")
+    if country not in COUNTRIES:
+        raise RuleError("Choose your country from the list.")
+    full = normalize_phone(phone, country)
+    if not full:
+        raise RuleError("Enter a valid phone number for your country.")
+    return {"name": name, "phone": full, "country": country}
+
+
+def donor_for(session: Session, me: dict) -> User:
+    """The donor account for a signed-in person (created the first time)."""
+    user = session.exec(select(User).where(User.phone == me["phone"], User.role == "donor")).first()
+    if user is None:
+        user = User(name=me["name"], phone=me["phone"], country=me["country"], role="donor")
+    else:
+        user.name = me["name"]
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user

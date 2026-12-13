@@ -8,7 +8,8 @@ import services as sv
 from database import get_session
 from models import Donation, DonationStatus, Masjid, Night, Notification
 from seed import SAMPLE_RECEIPT
-from web import BASE_DIR, flash, go, render, require_role
+import fx
+from web import BASE_DIR, flash, go, render, require_role, view_currency, visitor_country
 
 UPLOAD_DIR = BASE_DIR / "static" / "uploads"
 ALLOWED_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
@@ -25,11 +26,14 @@ def donor_id(request: Request) -> int:
 
 # ---------------- Browse masjids ----------------
 @router.get("")
-def browse(request: Request, session: Session = Depends(get_session)):
+def browse(request: Request, session: Session = Depends(get_session), country: str = "all"):
     donor_id(request)
-    cards = [sv.masjid_card(session, m) for m in session.exec(
-        select(Masjid).where(Masjid.approved == True)).all()]  # noqa: E712
-    return render(request, "donor/masjids.html", cards=cards)
+    q = select(Masjid).where(Masjid.approved == True)  # noqa: E712
+    if country != "all":
+        q = q.where(Masjid.country == country)
+    masjids = sv.own_country_first(session.exec(q).all(), lambda m: m.country, visitor_country(request))
+    return render(request, "donor/masjids.html", cards=[sv.masjid_card(session, m) for m in masjids],
+                  filter_country=country, filter_options=sv.countries_with_masjids(session))
 
 
 @router.get("/masjid/{mid}")
@@ -63,8 +67,11 @@ def sponsor_form(night_id: int, request: Request, session: Session = Depends(get
     if night is None:
         return go("/donor")
     sv.expire_holds(session)
-    return render(request, "donor/sponsor.html", night=night, masjid=session.get(Masjid, night.masjid_id),
-                  c=sv.plate_counts(session, night))
+    masjid = session.get(Masjid, night.masjid_id)
+    target = view_currency(request)
+    rate = fx.convert(1, masjid.currency, target) if target != masjid.currency else None
+    return render(request, "donor/sponsor.html", night=night, masjid=masjid,
+                  c=sv.plate_counts(session, night), rate_to_view=rate)
 
 
 @router.post("/night/{night_id}/sponsor")
@@ -102,7 +109,8 @@ def receipt_page(donation_id: int, request: Request, session: Session = Depends(
     uid = donor_id(request)
     sv.expire_holds(session)
     d = own_donation(session, uid, donation_id)
-    return render(request, "donor/receipt.html", d=d, night=session.get(Night, d.night_id))
+    night = session.get(Night, d.night_id)
+    return render(request, "donor/receipt.html", d=d, night=night, masjid=session.get(Masjid, night.masjid_id))
 
 
 async def save_upload(file: UploadFile) -> str:

@@ -12,7 +12,7 @@
       </div>
       <div class="col-8 col-md-5">
         <div class="fw-semibold">{{ name }}</div>
-        <div>{{ n.title }} · {{ d.plates_requested }} plates · <strong>{{ d.amount|rs }}</strong></div>
+        <div>{{ n.title }} · {{ d.plates_requested }} plates · <strong>{{ d.amount|money(masjid.currency) }}</strong></div>
         <div class="bl-muted">Transaction ID: <code>{{ d.transaction_id }}</code></div>
         {% if d.dedication %}<div class="small">"{{ d.dedication }}"</div>{% endif %}
         {% if d.resubmitted %}<div class="small text-warning-emphasis">Resubmitted after a rejection</div>{% endif %}

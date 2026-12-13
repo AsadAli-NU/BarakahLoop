@@ -6,6 +6,7 @@ All times are set RELATIVE TO NOW so the demo never looks "closed".
 """
 from datetime import timedelta
 
+from sqlalchemy import inspect
 from sqlmodel import Session, select
 
 from database import create_tables, drop_tables, engine
@@ -13,14 +14,11 @@ from models import (
     ApprovedGroup, Donation, DonationStatus, Feedback, LeftoverPost, Masjid,
     Night, NightStatus, User,
 )
+from countries import make_sample_iban
 from services import log, now
 
 SAMPLE_RECEIPT = "/static/img/sample_receipt.svg"
-SAMPLE_PAYMENT = (
-    "SAMPLE DETAILS - for the demo only\n"
-    "Bank transfer: Sample Bank, Account title: {name}, Account no. 0000-0000-1234\n"
-    "Raast ID / Easypaisa / JazzCash: 0300-0000001"
-)
+
 
 
 def seed(session: Session) -> None:
@@ -28,24 +26,49 @@ def seed(session: Session) -> None:
     today = t.date()
 
     # ---- Masjids ----
+    # All payment details are SAMPLE values for the demo (IBANs only pass the format check).
     noor = Masjid(name="Masjid Al-Noor, Islamabad", address="Street 12, G-9/2, Islamabad",
-                  area="G-9, Islamabad", approved=True,
-                  payment_details=SAMPLE_PAYMENT.format(name="Masjid Al-Noor"))
+                  area="G-9, Islamabad", approved=True, country="PK", city="Islamabad",
+                  lat=33.6938, lon=73.0280, currency="PKR", timezone="Asia/Karachi",
+                  account_title="Masjid Al-Noor Trust (SAMPLE)", bank_name="Sample Bank Pakistan",
+                  iban=make_sample_iban("PK", "SAMP0000001234567890"), swift="SAMPPKKA",
+                  local_wallets="Raast ID / Easypaisa / JazzCash: 0300-0000001 (SAMPLE)")
     bilal = Masjid(name="Masjid Bilal, Rawalpindi", address="Murree Road, Satellite Town, Rawalpindi",
-                   area="Satellite Town, Rawalpindi", approved=True,
-                   payment_details=SAMPLE_PAYMENT.format(name="Masjid Bilal"))
-    session.add_all([noor, bilal])
+                   area="Satellite Town, Rawalpindi", approved=True, country="PK", city="Rawalpindi",
+                   lat=33.6413, lon=73.0712, currency="PKR", timezone="Asia/Karachi",
+                   account_title="Masjid Bilal Committee (SAMPLE)", bank_name="Sample Bank Pakistan",
+                   iban=make_sample_iban("PK", "SAMP0000009876543210"), swift="SAMPPKKA",
+                   local_wallets="Easypaisa / JazzCash: 0300-0000002 (SAMPLE)")
+    salam = Masjid(name="Masjid As-Salam, London", address="12 Sample Road, Whitechapel, London",
+                   area="Whitechapel, London", approved=True, country="GB", city="London",
+                   lat=51.5170, lon=-0.0650, currency="GBP", timezone="Europe/London",
+                   account_title="As-Salam Community Trust (SAMPLE)", bank_name="Sample Bank UK",
+                   iban=make_sample_iban("GB", "SAMP00000012345678"), swift="SAMPGB2L",
+                   local_wallets="UK bank transfer: sort code 00-00-00, account 12345678 (SAMPLE)")
+    rahman = Masjid(name="Masjid Ar-Rahman, Kuala Lumpur", address="Jalan Contoh 8, Kampung Baru, Kuala Lumpur",
+                    area="Kampung Baru, Kuala Lumpur", approved=True, country="MY", city="Kuala Lumpur",
+                    lat=3.1640, lon=101.7020, currency="MYR", timezone="Asia/Kuala_Lumpur",
+                    account_title="Ar-Rahman Iftar Fund (SAMPLE)", bank_name="Sample Bank Malaysia",
+                    swift="SAMPMYKL", local_wallets="DuitNow / bank account 0000 1234 5678 (SAMPLE)")
+    huda = Masjid(name="Masjid Al-Huda, Toronto", address="45 Example Avenue, North York, Toronto",
+                  area="North York, Toronto", approved=True, country="CA", city="Toronto",
+                  lat=43.7615, lon=-79.4111, currency="CAD", timezone="America/Toronto",
+                  account_title="Al-Huda Community Centre (SAMPLE)", bank_name="Sample Bank Canada",
+                  swift="SAMPCATT", local_wallets="Interac e-Transfer: iftar@example.org (SAMPLE)")
+    session.add_all([noor, bilal, salam, rahman, huda])
 
     # ---- Donor users (Omar is the demo donor) ----
-    omar = User(name="Omar", phone="0300-1111111", role="donor")
-    ayesha = User(name="Ayesha", phone="0300-2222222", role="donor")
-    hamza = User(name="Hamza", phone="0300-3333333", role="donor")
-    fatima = User(name="Fatima", phone="0300-4444444", role="donor")
-    usman = User(name="Usman", phone="0300-5555555", role="donor")
-    zainab = User(name="Zainab", phone="0300-6666666", role="donor")
-    session.add_all([omar, ayesha, hamza, fatima, usman, zainab])
+    omar = User(name="Omar", phone="+923001111111", role="donor")
+    ayesha = User(name="Ayesha", phone="+923002222222", role="donor")
+    hamza = User(name="Hamza", phone="+923003333333", role="donor")
+    fatima = User(name="Fatima", phone="+923004444444", role="donor")
+    usman = User(name="Usman", phone="+923005555555", role="donor")
+    zainab = User(name="Zainab", phone="+923006666666", role="donor")
+    yusuf = User(name="Yusuf", phone="+447700900001", country="GB", role="donor")
+    aminah = User(name="Aminah", phone="+60123000001", country="MY", role="donor")
+    session.add_all([omar, ayesha, hamza, fatima, usman, zainab, yusuf, aminah])
 
-    session.add(ApprovedGroup(name="Hostel Group", phone="0300-0000000"))
+    session.add(ApprovedGroup(name="Hostel Group", phone="+923000000000"))
     session.flush()  # gives every row its id
 
     # ---- Six past Served nights at Al-Noor (the last three served 150, 140, 160) ----
@@ -109,11 +132,40 @@ def seed(session: Session) -> None:
         session.add(Feedback(masjid_id=noor.id, author_type=who, stars=stars,
                              comment=comment, source_ref="seed", created_at=t - timedelta(days=1)))
 
+    # ---- International sample nights (prices in each masjid's own currency) ----
+    for m, title, dish, price, target, verified_by, verified in [
+        (salam, "Night 12", "Lamb curry with rice", 4, 120, yusuf, 45),
+        (rahman, "Night 12", "Nasi lemak", 8, 150, aminah, 60),
+        (huda, "Night 12", "Chicken shawarma plates", 5, 100, None, 0),
+    ]:
+        n = Night(masjid_id=m.id, title=title, date=today, dish=dish, price=price, target=target,
+                  deadline=t + timedelta(days=2), status=NightStatus.OPEN)
+        session.add(n)
+        session.flush()
+        if verified_by:
+            session.add(Donation(night_id=n.id, donor_id=verified_by.id, plates_requested=verified,
+                                 plates_verified=verified, amount=verified * price,
+                                 receipt_path=SAMPLE_RECEIPT, transaction_id=f"TXN-{m.country}-0001",
+                                 status=DonationStatus.VERIFIED, created_at=t - timedelta(hours=3)))
+        if m is salam:  # a live leftover post in London too
+            session.add(LeftoverPost(
+                night_id=n.id, dish="Lamb curry with rice", total_servings=20,
+                cooked_time=t - timedelta(minutes=20), pickup_place="Masjid As-Salam, side entrance",
+                reserve_by=t + timedelta(hours=1), collect_by=t + timedelta(hours=2)))
+
     log(session, noor.id, "Seed", "Demo data loaded")
     session.commit()
 
 
+def schema_is_current() -> bool:
+    """True if the database already has the newest columns (else we rebuild the demo data)."""
+    columns = {c["name"] for c in inspect(engine).get_columns("masjid")} if inspect(engine).has_table("masjid") else set()
+    return not columns or {"currency", "iban", "timezone"} <= columns
+
+
 def seed_if_empty() -> None:
+    if not schema_is_current():
+        drop_tables()
     create_tables()
     with Session(engine) as session:
         if session.exec(select(Masjid)).first() is None:

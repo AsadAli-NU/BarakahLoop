@@ -48,7 +48,7 @@ def nights_list(request: Request, session: Session = Depends(get_session)):
     sv.expire_holds(session)
     nights = session.exec(select(Night).where(Night.masjid_id == mid).order_by(Night.date.desc())).all()
     rows = [(n, sv.plate_counts(session, n)) for n in nights]
-    return render(request, "masjid/nights.html", rows=rows)
+    return render(request, "masjid/nights.html", rows=rows, masjid=sv.get_masjid(session, mid))
 
 
 def night_form_page(request: Request, session: Session, mid: int, night: Night | None, form: dict | None = None):
@@ -123,7 +123,7 @@ def donations_review(request: Request, session: Session = Depends(get_session)):
         Night.masjid_id == mid, Donation.status.in_([DonationStatus.VERIFIED, DonationStatus.REJECTED])
     ).order_by(Donation.id.desc()).limit(10)).all()
     recent_rows = [(d, session.get(Night, d.night_id), sv.donor_label(session, d)) for d in recent]
-    return render(request, "masjid/donations.html", rows=rows, recent=recent_rows)
+    return render(request, "masjid/donations.html", rows=rows, recent=recent_rows, masjid=sv.get_masjid(session, mid))
 
 
 def own_donation(session: Session, mid: int, donation_id: int) -> Donation:
@@ -255,3 +255,35 @@ def activity_log(request: Request, session: Session = Depends(get_session)):
     items = session.exec(select(ActivityLog).where(ActivityLog.masjid_id == mid)
                          .order_by(ActivityLog.id.desc()).limit(200)).all()
     return render(request, "masjid/log.html", items=items)
+
+
+# ---------------- Settings: location, currency, payment details ----------------
+@router.get("/settings")
+def settings_page(request: Request, session: Session = Depends(get_session)):
+    mid = masjid_id(request)
+    return render(request, "masjid/settings.html", masjid=sv.get_masjid(session, mid),
+                  currency_locked=sv.masjid_has_donations(session, mid))
+
+
+@router.post("/settings")
+def settings_save(request: Request, session: Session = Depends(get_session),
+                  address: str = Form(""), city: str = Form(""), country: str = Form("PK"),
+                  currency: str = Form("PKR"), lat: str = Form(""), lon: str = Form(""),
+                  account_title: str = Form(""), bank_name: str = Form(""), iban: str = Form(""),
+                  swift: str = Form(""), local_wallets: str = Form("")):
+    mid = masjid_id(request)
+    masjid = sv.get_masjid(session, mid)
+    try:
+        try:
+            lat_v = float(lat) if lat.strip() else None
+            lon_v = float(lon) if lon.strip() else None
+        except ValueError:
+            raise sv.RuleError("Latitude and longitude must be numbers, e.g. 33.69 and 73.03.")
+        sv.update_masjid_settings(session, masjid, address=address, city=city, country=country,
+                                  currency=currency, lat=lat_v, lon=lon_v, account_title=account_title,
+                                  bank_name=bank_name, iban=iban, swift=swift, local_wallets=local_wallets)
+        flash(request, "Settings saved.")
+    except sv.RuleError as e:
+        session.rollback()
+        flash(request, str(e), "danger")
+    return go("/masjid/settings")

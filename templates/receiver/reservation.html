@@ -9,7 +9,7 @@
   <p class="fs-5 mb-1"><strong>{{ r.servings }}</strong> serving(s) of {{ post.dish }}</p>
   <p class="bl-muted mb-1">{{ masjid.name }}<br>📍 {{ post.pickup_place }}</p>
   {% if r.status == 'Reserved' %}
-    <p class="mt-3 mb-0">Collect by <strong>{{ r.collect_by|dt }}</strong><br>
+    <p class="mt-3 mb-0">Collect by <strong>{{ r.collect_by|local(masjid) }}</strong><br>
       <span class="bl-muted" data-until="{{ r.collect_by.isoformat() }}"></span></p>
   {% elif r.status == 'Collected' %}
     <p class="mt-3">Collected. May Allah bless your iftar.</p>

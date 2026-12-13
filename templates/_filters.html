@@ -1,0 +1,13 @@
+{# Country filter + "Near me" button, used above masjid and food lists #}
+<div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+  <form method="get" class="d-flex gap-2 align-items-center">
+    <label class="small bl-muted" for="countryFilter">Country</label>
+    <select class="form-select form-select-sm" id="countryFilter" name="country" onchange="this.form.submit()" style="min-width: 11rem">
+      <option value="all">All countries</option>
+      {% for code in filter_options %}<option value="{{ code }}" {% if code == filter_country %}selected{% endif %}>{{ country_name(code) }}</option>{% endfor %}
+    </select>
+    <noscript><button class="btn btn-sm btn-outline-secondary">Filter</button></noscript>
+  </form>
+  <button type="button" class="btn btn-sm btn-outline-success" onclick="nearMe(this)">📍 Near me</button>
+</div>
+<p class="small bl-muted mb-3" id="nearStatus" aria-live="polite"></p>

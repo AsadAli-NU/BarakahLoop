@@ -23,10 +23,39 @@
       <img src="/static/img/logo.svg" alt="" width="36" height="36"> BarakahLoop
     </a>
     <div class="d-flex align-items-center gap-2">
+      <div class="dropdown">
+        <button class="btn btn-sm btn-outline-light bl-icon-btn" data-bs-toggle="dropdown" aria-expanded="false"
+                aria-label="Country and currency" title="Country and currency">🌐 {{ view_currency }}</button>
+        <div class="dropdown-menu dropdown-menu-end p-3" style="min-width: 16rem">
+          <form method="post" action="/prefs">
+            <label class="form-label small" for="prefCountry">Your country (phone code)</label>
+            <select class="form-select form-select-sm mb-2" id="prefCountry" name="country">
+              {% for code, c in countries.items()|sort(attribute='1.0') %}<option value="{{ code }}" {% if code == country %}selected{% endif %}>{{ c[0] }} (+{{ c[1] }})</option>{% endfor %}
+            </select>
+            <label class="form-label small" for="prefCurrency">Show approximate prices in</label>
+            <select class="form-select form-select-sm mb-2" id="prefCurrency" name="currency">
+              {% for cur in currencies %}<option {% if cur == view_currency %}selected{% endif %}>{{ cur }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-sm btn-bl w-100">Save</button>
+            <div class="form-text">Masjids are always paid in their own currency.</div>
+          </form>
+        </div>
+      </div>
       <button type="button" class="btn btn-sm btn-outline-light bl-icon-btn" id="themeToggle"
               onclick="toggleTheme()" aria-label="Switch dark or light mode" title="Dark / light mode">🌙</button>
+      {% if me %}
+        <div class="dropdown">
+          <button class="btn btn-sm btn-outline-light bl-icon-btn" data-bs-toggle="dropdown" aria-expanded="false" title="Your account">👤 <span class="d-none d-sm-inline">{{ me.name }}</span></button>
+          <div class="dropdown-menu dropdown-menu-end p-3">
+            <div class="fw-semibold">{{ me.name }}</div><div class="small bl-muted mb-2">{{ me.phone }}</div>
+            <form method="post" action="/signout"><button class="btn btn-sm btn-outline-secondary w-100">Sign out</button></form>
+          </div>
+        </div>
+      {% else %}
+        <button type="button" class="btn btn-sm btn-outline-light" data-bs-toggle="modal" data-bs-target="#signinModal">Sign in</button>
+      {% endif %}
       {% if role %}
-        <span class="badge bl-role-badge">{{ {'masjid': 'Masjid', 'donor': 'Donor', 'receiver': 'Receiver'}[role] }}</span>
+        <span class="badge bl-role-badge d-none d-sm-inline">{{ {'masjid': 'Masjid', 'donor': 'Donor', 'receiver': 'Receiver'}[role] }}</span>
         <a href="/switch" class="btn btn-sm btn-outline-light">Switch role</a>
       {% endif %}
     </div>
@@ -35,7 +64,7 @@
   <nav class="container bl-nav pb-2">
     {% if role == 'masjid' %}
       <a href="/masjid">Dashboard</a><a href="/masjid/nights">Nights</a><a href="/masjid/donations">Donations</a>
-      <a href="/masjid/leftovers">Leftovers</a><a href="/masjid/log">Activity log</a><a href="/masjid/profile">Public profile</a>
+      <a href="/masjid/leftovers">Leftovers</a><a href="/masjid/log">Activity log</a><a href="/masjid/profile">Public profile</a><a href="/masjid/settings">Settings</a>
     {% elif role == 'donor' %}
       <a href="/donor">Masjids</a><a href="/donor/donations">My donations</a><a href="/donor/notifications">Notifications</a>
     {% elif role == 'receiver' %}
@@ -54,6 +83,34 @@
   {% endfor %}
   {% block content %}{% endblock %}
 </main>
+
+<!-- Optional sign-in: no password. Judges can skip it. -->
+<div class="modal fade" id="signinModal" tabindex="-1" aria-labelledby="signinTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <form method="post" action="/signin">
+      <div class="modal-header"><h2 class="modal-title h5" id="signinTitle">Sign in (optional)</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <p class="small bl-muted">Saves your name and phone so you don't type them again. No password needed.
+          Just trying the demo? You can skip this.</p>
+        <label class="form-label" for="siName">Your name</label>
+        <input class="form-control mb-3" id="siName" name="name" required maxlength="60" autocomplete="name">
+        <label class="form-label" for="siPhone">Phone number</label>
+        <div class="input-group mb-2">
+          <select class="form-select" name="country" aria-label="Country code" style="max-width: 9.5rem">
+            {% for code, c in countries.items()|sort(attribute='1.0') %}<option value="{{ code }}" {% if code == country %}selected{% endif %}>{{ code }} +{{ c[1] }}</option>{% endfor %}
+          </select>
+          <input class="form-control" id="siPhone" name="phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="300 1234567">
+        </div>
+        <div class="form-text">Only masjids see your phone, to match pickup codes. Donors never see it.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Skip, try the demo</button>
+        <button class="btn btn-bl">Sign in</button>
+      </div>
+    </form>
+  </div></div>
+</div>
 
 <footer class="bl-footer">
   <div class="container py-3 small">
@@ -75,8 +132,22 @@
     document.documentElement.setAttribute('data-bs-theme', next);
     localStorage.setItem('bl-theme', next);
     themeIcon();
+
+  // First visit: guess the country from the browser's time zone (sets phone code and currency).
+  {% if not session_has_country %}
+  fetch('/prefs/detect', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) })
+    .then(r => r.json()).then(d => { if (d.country && d.country !== {{ country|tojson }}) location.reload(); }).catch(() => {});
+  {% endif %}
   }
   themeIcon();
+
+  // First visit: guess the country from the browser's time zone (sets phone code and currency).
+  {% if not session_has_country %}
+  fetch('/prefs/detect', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) })
+    .then(r => r.json()).then(d => { if (d.country && d.country !== {{ country|tojson }}) location.reload(); }).catch(() => {});
+  {% endif %}
 
   // Loading state: after a form is sent, disable its buttons so it is not sent twice.
   document.addEventListener('submit', e => {

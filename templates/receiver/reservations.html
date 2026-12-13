@@ -7,7 +7,7 @@
   <a class="bl-card-link" href="/receiver/reservation/{{ r.id }}"><div class="bl-card">
     <div class="d-flex justify-content-between flex-wrap gap-2">
       <div><strong class="fs-5">{{ r.code }}</strong> · {{ r.servings }} × {{ i.post.dish }}<br>
-        <span class="bl-muted">{{ i.masjid.name }} · collect by {{ r.collect_by|dt }}</span></div>
+        <span class="bl-muted">{{ i.masjid.name }} · collect by {{ r.collect_by|local(i.masjid) }}</span></div>
       <div>{{ status(r.status) }}</div>
     </div>
   </div></a>

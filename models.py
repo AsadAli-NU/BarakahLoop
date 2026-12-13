@@ -41,15 +41,28 @@ class Masjid(SQLModel, table=True):
     address: str
     area: str = ""
     approved: bool = True
-    # Sample bank / wallet details shown to donors. The app never holds money.
-    payment_details: str = ""
+    # ---- Location ----
+    country: str = "PK"          # ISO code, see countries.py
+    city: str = ""
+    lat: Optional[float] = None  # used for "Near me" (distance is worked out in the browser)
+    lon: Optional[float] = None
+    timezone: str = "Asia/Karachi"  # times are shown to visitors in the masjid's local time
+    # ---- Money: prices are in the masjid's own currency ----
+    currency: str = "PKR"
+    # ---- Payment details shown to donors. The app never holds money. ----
+    account_title: str = ""
+    bank_name: str = ""
+    iban: str = ""               # for international transfers
+    swift: str = ""              # SWIFT / BIC code of the bank
+    local_wallets: str = ""      # e.g. Raast ID, Easypaisa, JazzCash
     # served_nights_count is computed in services.served_nights_count()
 
 
 class User(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str
-    phone: str = ""
+    phone: str = ""   # international form, e.g. +923001234567
+    country: str = "PK"
     role: str  # "donor" (masjid and receiver roles need no user row)
 
 
@@ -67,7 +80,7 @@ class Night(SQLModel, table=True):
     date: date
     dish: str = ""
     dish_tba: bool = False
-    price: int  # Rs per plate
+    price: int  # per plate, in the masjid's currency (whole units)
     target: int  # plates
     deadline: NaiveDatetime  # last moment to start a donation
     status: str = NightStatus.OPEN
@@ -85,7 +98,7 @@ class Donation(SQLModel, table=True):
     donor_id: int = Field(foreign_key="user.id")
     plates_requested: int
     plates_verified: Optional[int] = None
-    amount: int  # Rs = plates_requested x price
+    amount: int  # plates_requested x price, in the masjid's currency
     dedication: str = ""
     hide_name: bool = False
     receipt_path: str = ""
@@ -111,7 +124,7 @@ class LeftoverPost(SQLModel, table=True):
 class Reservation(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     post_id: int = Field(foreign_key="leftoverpost.id")
-    phone: str
+    phone: str  # international form, e.g. +923001234567
     servings: int
     code: str = Field(unique=True)  # format BL-NNNN
     status: str = ReservationStatus.RESERVED
