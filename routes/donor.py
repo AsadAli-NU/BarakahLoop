@@ -152,8 +152,20 @@ def my_donations(request: Request, session: Session = Depends(get_session)):
     rows = []
     for d in donations:
         night = session.get(Night, d.night_id)
-        rows.append((d, night, session.get(Masjid, night.masjid_id)))
+        rows.append((d, night, session.get(Masjid, night.masjid_id), sv.can_rate_donation(session, d)))
     return render(request, "donor/donations.html", rows=rows, now=sv.now())
+
+
+@router.post("/donation/{donation_id}/rate")
+def rate(donation_id: int, request: Request, session: Session = Depends(get_session),
+         stars: int = Form(...), comment: str = Form("")):
+    uid = donor_id(request)
+    try:
+        sv.rate_donation(session, own_donation(session, uid, donation_id), stars, comment)
+        flash(request, "Thank you for your feedback!")
+    except sv.RuleError as e:
+        flash(request, str(e), "danger")
+    return go("/donor/donations")
 
 
 @router.get("/notifications")

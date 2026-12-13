@@ -22,7 +22,10 @@ def pick_role(role: str, request: Request, session: Session = Depends(get_sessio
     if role not in ROLE_HOME:
         return go("/")
     ids = demo_ids(session)
+    phone = request.session.get("phone")  # keep the receiver's phone across role switches (demo)
     request.session.clear()
+    if phone:
+        request.session["phone"] = phone
     request.session["role"] = role
     if role == "masjid":
         request.session["masjid_id"] = ids["masjid_id"]  # admin of Masjid Al-Noor
@@ -33,7 +36,7 @@ def pick_role(role: str, request: Request, session: Session = Depends(get_sessio
 
 @router.get("/switch")
 def switch_role(request: Request):
-    request.session.clear()
+    request.session.pop("role", None)
     return go("/")
 
 

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Night report{% endblock %}
+{% block content %}
+<div class="bl-card mx-auto" style="max-width: 560px">
+  <h1 class="h4">Night report: {{ night.title }}</h1>
+  <p class="bl-muted">{{ night.date|d }} · {{ 'To be announced' if night.dish_tba else night.dish }}</p>
+  <form method="post" action="/masjid/nights/{{ night.id }}/report">
+    {% for name, label, value, help in [
+      ('cooked', 'Plates cooked', night.cooked, ''),
+      ('served', 'Served at iftar', night.served, ''),
+      ('collected', 'Collected via the app', night.collected_via_app if night.collected_via_app is not none else app_collected, 'The app counted ' ~ app_collected ~ ' collected with a code.'),
+      ('given_out', 'Given out by the masjid', night.given_out, 'Including servings that came back after a code expired.'),
+      ('discarded', 'Thrown away', night.discarded, '')] %}
+      <div class="mb-3 row align-items-center">
+        <label class="col-7 col-form-label" for="{{ name }}">{{ label }}</label>
+        <div class="col-5"><input class="form-control" type="number" min="0" id="{{ name }}" name="{{ name }}" value="{{ value if value is not none else 0 }}"></div>
+        {% if help %}<div class="col-12 form-text mt-0">{{ help }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    <div class="d-flex gap-2"><button class="btn btn-bl">Save report</button><a href="/masjid/nights" class="btn btn-outline-secondary">Back</a></div>
+  </form>
+</div>
+{% endblock %}

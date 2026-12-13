@@ -3,7 +3,9 @@
 Every rule from the brief lives here, so the routes stay thin and the
 rules are easy to test with pytest.
 """
+import math
 import secrets
+from fractions import Fraction
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -500,3 +502,82 @@ def give_extra_time(session: Session, masjid_id: int, reservation: Reservation) 
     session.add(reservation)
     log(session, masjid_id, "Extra 10 minutes", f"{reservation.code}: collect by {reservation.collect_by:%I:%M %p}")
     session.commit()
+
+
+# ================= Phase 6: report, smart estimate, ratings =================
+def suggested_plates(session: Session, masjid_id: int) -> int | None:
+    """Plain arithmetic, NOT AI: average served on the last 3 Served nights, plus 5%, rounded up.
+
+    Example: 150, 140, 160 -> average 150 -> +5% = 157.5 -> 158.
+    Returns None when there are fewer than 3 Served nights.
+    """
+    nights = session.exec(select(Night).where(
+        Night.masjid_id == masjid_id, Night.status == NightStatus.SERVED, Night.served != None  # noqa: E711
+    ).order_by(Night.date.desc()).limit(3)).all()
+    if len(nights) < 3:
+        return None
+    # Fractions avoid float rounding surprises (e.g. 100 * 1.05 = 105.00000000000001).
+    value = Fraction(sum(n.served for n in nights), 3) * Fraction(105, 100)
+    return math.ceil(value)
+
+
+def collected_via_app(session: Session, night_id: int) -> int:
+    """Servings collected with a code, for all leftover posts of this night."""
+    total = 0
+    for post in session.exec(select(LeftoverPost).where(LeftoverPost.night_id == night_id)).all():
+        total += serving_counts(session, post)["collected"]
+    return total
+
+
+def save_report(session: Session, night: Night, *, cooked: int, served: int, collected: int,
+                given_out: int, discarded: int) -> None:
+    values = [cooked, served, collected, given_out, discarded]
+    if any(v < 0 for v in values):
+        raise RuleError("Numbers cannot be negative.")
+    if served + collected + given_out + discarded > cooked:
+        raise RuleError("Served + collected + given out + thrown away cannot be more than cooked.")
+    night.cooked, night.served, night.collected_via_app = cooked, served, collected
+    night.given_out, night.discarded = given_out, discarded
+    session.add(night)
+    log(session, night.masjid_id, "Night report", f"{night.title}: cooked {cooked}, served {served}")
+    session.commit()
+
+
+# ---------------- Feedback (1-5 stars + comment) ----------------
+def can_rate_donation(session: Session, donation: Donation) -> bool:
+    """Only a donor with a Verified donation to a Served night, once."""
+    night = session.get(Night, donation.night_id)
+    return (donation.status == DonationStatus.VERIFIED and night.status == NightStatus.SERVED
+            and not already_rated(session, f"donation:{donation.id}"))
+
+
+def can_rate_reservation(session: Session, reservation: Reservation) -> bool:
+    """Only a receiver with a Collected reservation, once."""
+    return (reservation.status == ReservationStatus.COLLECTED
+            and not already_rated(session, f"reservation:{reservation.id}"))
+
+
+def already_rated(session: Session, ref: str) -> bool:
+    return session.exec(select(Feedback).where(Feedback.source_ref == ref)).first() is not None
+
+
+def add_feedback(session: Session, masjid_id: int, author_type: str, ref: str, stars: int, comment: str) -> None:
+    if stars < 1 or stars > 5:
+        raise RuleError("Choose 1 to 5 stars.")
+    session.add(Feedback(masjid_id=masjid_id, author_type=author_type, source_ref=ref,
+                         stars=stars, comment=comment.strip()[:300], created_at=now()))
+    session.commit()
+
+
+def rate_donation(session: Session, donation: Donation, stars: int, comment: str) -> None:
+    if not can_rate_donation(session, donation):
+        raise RuleError("You can rate after your verified donation's night is served (once).")
+    night = session.get(Night, donation.night_id)
+    add_feedback(session, night.masjid_id, "donor", f"donation:{donation.id}", stars, comment)
+
+
+def rate_reservation(session: Session, reservation: Reservation, stars: int, comment: str) -> None:
+    if not can_rate_reservation(session, reservation):
+        raise RuleError("You can rate once, after collecting your food.")
+    masjid_id = post_masjid_id(session, session.get(LeftoverPost, reservation.post_id))
+    add_feedback(session, masjid_id, "receiver", f"reservation:{reservation.id}", stars, comment)

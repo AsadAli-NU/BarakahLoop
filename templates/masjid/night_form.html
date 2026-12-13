@@ -37,7 +37,12 @@
         <label class="form-label" for="target">Target plates</label>
         <input class="form-control" type="number" min="1" id="target" name="target" required
                value="{{ f.target if f else (night.target if night else '') }}">
-        {% block suggest %}{% endblock %}
+        <div class="form-text">
+          {% if suggested %}Suggested plates: <strong>{{ suggested }}</strong>
+            <button type="button" class="btn btn-link btn-sm p-0 align-baseline" onclick="document.getElementById('target').value={{ suggested }}">use it</button>
+            <br><span class="small">Average of your last 3 served nights + 5%.</span>
+          {% else %}Not enough data yet, enter your own number.{% endif %}
+        </div>
       </div>
     </div>
     <div class="mb-3">

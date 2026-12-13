@@ -83,5 +83,20 @@ def reservation_page(rid: int, request: Request, session: Session = Depends(get_
     if r is None or r.phone != sv.clean_phone(phone):
         flash(request, "Reservation not found.", "warning")
         return go("/receiver/reservations")
-    return render(request, "receiver/reservation.html", r=r,
+    return render(request, "receiver/reservation.html", r=r, can_rate=sv.can_rate_reservation(session, r),
                   **post_info(session, session.get(LeftoverPost, r.post_id)))
+
+
+@router.post("/reservation/{rid}/rate")
+def rate(rid: int, request: Request, session: Session = Depends(get_session),
+         stars: int = Form(...), comment: str = Form("")):
+    phone = receiver(request)
+    r = session.get(Reservation, rid)
+    try:
+        if r is None or r.phone != sv.clean_phone(phone):
+            raise sv.RuleError("Reservation not found.")
+        sv.rate_reservation(session, r, stars, comment)
+        flash(request, "Thank you for your feedback!")
+    except sv.RuleError as e:
+        flash(request, str(e), "danger")
+    return go(f"/receiver/reservation/{rid}")

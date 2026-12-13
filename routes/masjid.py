@@ -6,7 +6,7 @@ from sqlmodel import Session, func, select
 
 import services as sv
 from database import get_session
-from models import Donation, DonationStatus, LeftoverPost, Night, NightStatus, Reservation
+from models import ActivityLog, Donation, DonationStatus, LeftoverPost, Night, NightStatus, Reservation
 from web import flash, go, render, require_role
 
 router = APIRouter(prefix="/masjid")
@@ -55,7 +55,7 @@ def night_form_page(request: Request, session: Session, mid: int, night: Night |
     has_donations = night is not None and session.exec(
         select(Donation).where(Donation.night_id == night.id)).first() is not None
     return render(request, "masjid/night_form.html", night=night, form=form or {},
-                  price_locked=has_donations)
+                  price_locked=has_donations, suggested=sv.suggested_plates(session, mid))
 
 
 @router.get("/nights/new")
@@ -221,3 +221,37 @@ def reservation_extend(rid: int, request: Request, session: Session = Depends(ge
     except sv.RuleError as e:
         flash(request, str(e), "danger")
     return go("/masjid/leftovers")
+
+
+# ---------------- Night report ----------------
+@router.get("/nights/{night_id}/report")
+def report_form(night_id: int, request: Request, session: Session = Depends(get_session)):
+    mid = masjid_id(request)
+    night = own_night(session, mid, night_id)
+    return render(request, "masjid/report.html", night=night,
+                  app_collected=sv.collected_via_app(session, night.id))
+
+
+@router.post("/nights/{night_id}/report")
+def report_save(night_id: int, request: Request, session: Session = Depends(get_session),
+                cooked: int = Form(0), served: int = Form(0), collected: int = Form(0),
+                given_out: int = Form(0), discarded: int = Form(0)):
+    mid = masjid_id(request)
+    night = own_night(session, mid, night_id)
+    try:
+        sv.save_report(session, night, cooked=cooked, served=served, collected=collected,
+                       given_out=given_out, discarded=discarded)
+        flash(request, f"Report for {night.title} saved.")
+    except sv.RuleError as e:
+        flash(request, str(e), "danger")
+        return go(f"/masjid/nights/{night_id}/report")
+    return go("/masjid/nights")
+
+
+# ---------------- Activity log ----------------
+@router.get("/log")
+def activity_log(request: Request, session: Session = Depends(get_session)):
+    mid = masjid_id(request)
+    items = session.exec(select(ActivityLog).where(ActivityLog.masjid_id == mid)
+                         .order_by(ActivityLog.id.desc()).limit(200)).all()
+    return render(request, "masjid/log.html", items=items)

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+{% block title %}Activity log{% endblock %}
+{% block content %}
+<h1 class="h3">Activity log</h1>
+<p class="bl-muted">Every verify, reject, post, collect and edit, with its time.</p>
+{% if items %}
+<div class="bl-card p-0"><div class="table-responsive"><table class="table mb-0 align-middle">
+  <thead><tr><th>Time</th><th>Action</th><th>Detail</th></tr></thead>
+  <tbody>{% for i in items %}<tr><td class="text-nowrap">{{ i.created_at|dt }}</td><td class="fw-semibold">{{ i.action }}</td><td>{{ i.detail }}</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% else %}<div class="bl-card">{{ empty('📋', 'Nothing logged yet.') }}</div>{% endif %}
+{% endblock %}
