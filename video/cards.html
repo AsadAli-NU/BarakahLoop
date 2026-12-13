@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BarakahLoop video cards</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; font-family: "Segoe UI", system-ui, sans-serif; }
+  body { background: radial-gradient(circle at 80% 15%, #2b7a5c 0%, #1f5c45 35%, #123a2b 100%); color: #fbf7ee;
+         display: flex; align-items: center; justify-content: center; padding-bottom: 110px; /* room for subtitles */ }
+  .card { display: none; text-align: center; width: 1080px; }
+  .card.on { display: block; }
+  .logo { width: 130px; height: 130px; margin-bottom: 18px; filter: drop-shadow(0 8px 24px rgba(0,0,0,.35)); }
+  h1 { font-size: 92px; font-weight: 800; letter-spacing: -1px; }
+  h2 { font-size: 54px; font-weight: 800; margin-bottom: 24px; color: #f3e3bd; }
+  .tag { font-size: 40px; color: #f3e3bd; margin-top: 10px; }
+  .small { font-size: 24px; opacity: .8; margin-top: 30px; }
+  .row { display: flex; align-items: center; gap: 28px; text-align: left; font-size: 34px; margin: 14px auto; width: 980px;
+         background: rgba(255,255,255,.08); border: 1px solid rgba(243,227,189,.25); border-radius: 22px; padding: 16px 30px; }
+  .row .i { font-size: 54px; }
+  .fade { opacity: 0; transform: translateY(18px); transition: opacity .7s, transform .7s; }
+  .fade.show { opacity: 1; transform: none; }
+  .loop { display: inline-block; margin-top: 18px; background: #c9962c; color: #2b1d00; font-weight: 800; font-size: 40px;
+          padding: 14px 34px; border-radius: 999px; }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; margin-top: 10px; }
+  .chip { font-size: 34px; background: rgba(255,255,255,.1); border: 1px solid rgba(243,227,189,.35); border-radius: 999px; padding: 14px 28px; }
+  .url { font-size: 46px; font-weight: 700; color: #fff; background: rgba(0,0,0,.25); padding: 14px 34px; border-radius: 18px; display: inline-block; margin-top: 30px; }
+</style>
+</head>
+<body>
+  <section class="card" id="intro">
+    <img class="logo fade" src="../static/img/logo.svg" alt="">
+    <h1 class="fade">BarakahLoop</h1>
+    <div class="tag fade">Fund iftar plates, and share what's left.</div>
+    <div class="small fade">Ramadan Global Buildathon 2026</div>
+  </section>
+
+  <section class="card" id="problem">
+    <h2 class="fade">The problem</h2>
+    <div class="row fade"><span class="i">🍲</span>Masjids cook iftar for a crowd they have to guess</div>
+    <div class="row fade"><span class="i">🤲</span>Donors don't know which nights still need help</div>
+    <div class="row fade"><span class="i">⏳</span>Good leftover food is wasted: people hear too late</div>
+    <div class="loop fade">BarakahLoop solves both, in one loop</div>
+  </section>
+
+  <section class="card" id="tech">
+    <h2 class="fade">Under the hood</h2>
+    <div class="chips">
+      <span class="chip fade">FastAPI · SQLite · Bootstrap</span>
+      <span class="chip fade">✅ 85 automated tests</span>
+      <span class="chip fade">🔒 Never holds money</span>
+      <span class="chip fade">🌍 Any country, any currency</span>
+      <span class="chip fade">⚡ Atomic reservations</span>
+    </div>
+  </section>
+
+  <section class="card" id="outro">
+    <img class="logo fade" src="../static/img/logo.svg" alt="">
+    <h1 class="fade">BarakahLoop</h1>
+    <div class="tag fade">Fund iftar plates, and share what's left.</div>
+    <div class="url fade">barakahloop.onrender.com</div>
+    <div class="small fade">github.com/AsadAli-NU/BarakahLoop · Built with FastAPI and Claude Code</div>
+  </section>
+
+<script>
+  // URL hash: #cardId;delay1;delay2;...  (seconds after load at which each .fade element appears)
+  const [id, ...delays] = location.hash.slice(1).split(';');
+  const card = document.getElementById(id);
+  card.classList.add('on');
+  card.querySelectorAll('.fade').forEach((el, i) => {
+    const d = delays[i] !== undefined ? parseFloat(delays[i]) : i * 0.35;
+    setTimeout(() => el.classList.add('show'), d * 1000);
+  });
+</script>
+</body>
+</html>
