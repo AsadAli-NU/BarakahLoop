@@ -46,17 +46,38 @@ Open http://127.0.0.1:8000. The database (`barakahloop.db`) is created and fille
 pytest -v
 ```
 
-The tests cover the rules in the brief:
+There are 85 tests:
 
-- holding, proving and verifying plates
-- holds expiring after 2 hours
-- unique transaction IDs
-- **atomic reservations**: two requests race for the last servings and only one wins
-- one-time codes
-- expiry and the single 10-minute extension
-- the open-plates limit
-- the price lock
-- suggested plates, reject and resubmit, cancel and refund, and the receiver limits
+- **`tests/test_rules.py`** covers the brief's rules:
+  - holding, proving and verifying plates
+  - holds expiring after 2 hours
+  - unique transaction IDs
+  - **atomic reservations**: two requests race for the last servings and only one wins
+  - one-time codes
+  - expiry and the single 10-minute extension
+  - the open-plates limit
+  - the price lock
+- **`tests/test_edge_cases.py`** covers:
+  - deadlines, and nights that are closed, served or cancelled
+  - bad input: zero or negative plates, phone numbers, report numbers, stars
+  - double submits and resubmission limits
+  - other masjids' data and other users' donations or reservations
+  - wrong role
+  - HTML escaping, upload type and size, redirects to other sites
+  - international phone numbers and IBAN checks
+  - currency formatting, conversion, and pages working when exchange rates are unavailable
+  - local times, country detection and filters
+  - optional sign-in and sign-out
+
+## International features
+
+- **Location.** Each masjid has a country, city and location. Lists can be filtered by country and show the visitor's own country first. **Near me** sorts by distance; the device's location is used only in the browser and never sent to the server.
+- **Currency.** Each masjid sets its own currency, which is what donors pay in. Prices also show an approximate amount in the visitor's currency, using free public exchange rates (open.er-api.com) cached for 12 hours. If rates are unavailable, only the masjid's currency is shown.
+- **Payments.** Masjid settings hold the account title, bank, **IBAN** (checked for typos with the standard mod-97 rule), SWIFT/BIC and local options such as Raast, Easypaisa, JazzCash, DuitNow or Interac. All sample details are labelled SAMPLE.
+- **Phones.** Phone numbers are stored in international form (`+923001234567`), with a country code picker.
+- **Times.** Times are shown in each masjid's local time.
+- **Sign-in.** Optional, with name and phone and no password. Signed-in donors donate as themselves. The demo never requires it.
+- **Dark and light mode.** Follows the device setting, with a toggle that remembers your choice.
 
 ## Deploy on Render
 

@@ -7,6 +7,7 @@ from pathlib import Path
 # Must be set BEFORE the app modules are imported.
 TEST_DB = Path(tempfile.gettempdir()) / "barakahloop_test.db"
 os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB.as_posix()}"
+os.environ["NO_FX_WARMUP"] = "1"  # tests never call the real exchange-rate service
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pytest  # noqa: E402
@@ -56,3 +57,13 @@ def clock(monkeypatch):
     c = Clock()
     monkeypatch.setattr(services, "now", lambda: real_now() + c.offset)
     return c
+
+
+FAKE_RATES = {"USD": 1.0, "PKR": 280.0, "GBP": 0.8, "MYR": 4.0, "CAD": 1.4, "EUR": 0.9}
+
+
+@pytest.fixture(autouse=True)
+def fake_rates(monkeypatch):
+    """Fixed exchange rates so tests are repeatable and offline."""
+    import fx
+    monkeypatch.setattr(fx, "get_rates", lambda: FAKE_RATES)

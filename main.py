@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
+import fx
 from routes import common, donor, masjid, receiver
 from seed import seed_if_empty
 from services import RuleError
@@ -21,6 +22,8 @@ from web import BASE_DIR, WrongRole, flash, go, render
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     seed_if_empty()  # create tables and demo data on first start
+    if not os.environ.get("NO_FX_WARMUP"):
+        fx.warm_up()  # load exchange rates in the background
     yield
 
 
