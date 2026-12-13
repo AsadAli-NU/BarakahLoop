@@ -1,3 +1,14 @@
+---
+title: BarakahLoop
+emoji: 🌙
+colorFrom: green
+colorTo: yellow
+sdk: docker
+app_port: 7860
+pinned: false
+short_description: Fund iftar plates, and share what's left.
+---
+
 # BarakahLoop
 
 **Fund iftar plates, and share what's left.**
@@ -58,6 +69,14 @@ The tests cover the rules in the brief:
 5. Free instances sleep when idle, so open the link a minute before judging.
 
 The disk on free hosting may reset. That is fine, because the app reseeds on startup.
+
+## Deploy on Hugging Face Spaces (free, no card)
+
+1. Create a new **Space** with the **Docker** SDK (blank template, free CPU hardware).
+2. In the Space's **Settings → Variables and secrets**, add the secret `SESSION_SECRET`.
+3. Push this repository to the Space. The `Dockerfile` and the settings at the top of this README do the rest.
+
+The app runs on port 7860.
 
 ## How the code is organised
 

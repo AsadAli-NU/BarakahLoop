@@ -27,7 +27,15 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="BarakahLoop", lifespan=lifespan)
 
 # Signed cookie session stores the chosen role (no passwords in this demo).
-app.add_middleware(SessionMiddleware, secret_key=os.environ.get("SESSION_SECRET", "dev-only-secret"))
+# On Hugging Face Spaces the app is shown inside an iframe on huggingface.co, so the cookie
+# must be allowed cross-site (SameSite=None, HTTPS only). Locally we keep the normal setting.
+ON_SPACES = bool(os.environ.get("SPACE_ID"))
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=os.environ.get("SESSION_SECRET", "dev-only-secret"),
+    same_site="none" if ON_SPACES else "lax",
+    https_only=ON_SPACES,
+)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 app.include_router(common.router)
