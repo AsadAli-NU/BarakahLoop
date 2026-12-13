@@ -9,11 +9,39 @@
   --bl-amber: #d98e04;
   --bl-red: #b3261e;
   --bl-grey: #8a8f8c;
+  /* Surfaces that change with the theme */
+  --bl-bg: var(--bl-cream);
+  --bl-surface: #ffffff;
+  --bl-border: #efe6d2;
+  --bl-footer-bg: #efe6d2;
+  --bl-footer-text: #5b5546;
+  --bl-muted-text: #6c6657;
+  --bl-heading: var(--bl-green-dark);
+  --bl-track: #ece6d8;
+  --bl-soft: var(--bl-gold-soft);
+  --bl-soft-text: #6b4c0b;
+  --bl-link: var(--bl-green);
+}
+[data-bs-theme="dark"] {
+  --bl-bg: #0f1613;
+  --bl-text: #e4ebe6;
+  --bl-surface: #18221d;
+  --bl-border: #2a3830;
+  --bl-footer-bg: #141d18;
+  --bl-footer-text: #a9b3ad;
+  --bl-muted-text: #a9b3ad;
+  --bl-heading: #9fd8bd;
+  --bl-track: #2a3530;
+  --bl-soft: #3b3220;
+  --bl-soft-text: #f0d79c;
+  --bl-link: #8fd3b4;
+  --bs-body-bg: #0f1613;
+  --bs-body-color: #e4ebe6;
 }
 html, body { font-size: 17px; }
-body { background: var(--bl-cream); color: var(--bl-text); min-height: 100vh; display: flex; flex-direction: column; }
+body { background: var(--bl-bg); color: var(--bl-text); min-height: 100vh; display: flex; flex-direction: column; }
 main { flex: 1; }
-a { color: var(--bl-green); }
+a { color: var(--bl-link); }
 
 /* Header */
 .bl-header { background: var(--bl-green); color: #fff; }
@@ -25,25 +53,25 @@ a { color: var(--bl-green); }
 .bl-nav a:hover { color: var(--bl-gold-soft); text-decoration: underline; }
 
 /* Footer */
-.bl-footer { background: #efe7d6; color: #5b5546; }
-.bl-money-note { font-weight: 600; color: var(--bl-green-dark); margin-bottom: .25rem; }
+.bl-footer { background: var(--bl-footer-bg); color: var(--bl-footer-text); }
+.bl-money-note { font-weight: 600; color: var(--bl-heading); margin-bottom: .25rem; }
 
 /* Cards */
-.bl-card { background: #fff; border-radius: 1rem; padding: 1.25rem; box-shadow: 0 2px 10px rgba(31, 92, 69, .08); border: 1px solid #efe6d2; }
+.bl-card { background: var(--bl-surface); color: var(--bl-text); border-radius: 1rem; padding: 1.25rem; box-shadow: 0 2px 10px rgba(31, 92, 69, .08); border: 1px solid var(--bl-border); }
 .bl-card + .bl-card { margin-top: 1rem; }
-.bl-card h2, .bl-card h3 { color: var(--bl-green-dark); }
+.bl-card h2, .bl-card h3, h1 { color: var(--bl-heading); }
 a.bl-card-link { text-decoration: none; color: inherit; display: block; }
 a.bl-card-link:hover .bl-card { border-color: var(--bl-gold); }
 
 /* Home */
-.bl-hero h1 { color: var(--bl-green-dark); }
-.bl-role-btn { width: 100%; min-height: 170px; border: 2px solid var(--bl-green); background: #fff; border-radius: 1.25rem;
+.bl-hero h1 { color: var(--bl-heading); }
+.bl-role-btn { width: 100%; min-height: 170px; border: 2px solid var(--bl-green); background: var(--bl-surface); color: var(--bl-text); border-radius: 1.25rem;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; padding: 1.25rem;
   transition: transform .1s, background .1s; }
-.bl-role-btn:hover, .bl-role-btn:focus { background: var(--bl-gold-soft); transform: translateY(-2px); }
+.bl-role-btn:hover, .bl-role-btn:focus { background: var(--bl-soft); transform: translateY(-2px); }
 .bl-role-icon { font-size: 2.2rem; }
-.bl-role-name { font-size: 1.25rem; font-weight: 700; color: var(--bl-green-dark); }
-.bl-role-desc { color: #5b5546; font-size: .95rem; }
+.bl-role-name { font-size: 1.25rem; font-weight: 700; color: var(--bl-heading); }
+.bl-role-desc { color: var(--bl-muted-text); font-size: .95rem; }
 
 /* Buttons: large tap targets */
 .btn { min-height: 44px; border-radius: .75rem; }
@@ -61,25 +89,32 @@ a.bl-card-link:hover .bl-card { border-color: var(--bl-gold); }
 .st-Rejected, .st-Cancelled, .st-Refund { background: var(--bl-red); }
 .st-Expired, .st-Closed { background: var(--bl-grey); }
 .st-Reserved { background: var(--bl-gold); color: #2b1d00; }
-.badge-new { background: var(--bl-gold-soft); color: #6b4c0b; border: 1px solid var(--bl-gold); border-radius: 999px; padding: .1rem .55rem; font-size: .8rem; font-weight: 700; }
+.badge-new { background: var(--bl-soft); color: var(--bl-soft-text); border: 1px solid var(--bl-gold); border-radius: 999px; padding: .1rem .55rem; font-size: .8rem; font-weight: 700; }
 
 /* Progress bar */
-.bl-progress { height: 1.6rem; border-radius: .8rem; background: #ece6d8; }
+.bl-progress { height: 1.6rem; border-radius: .8rem; background: var(--bl-track); }
 .bl-progress .progress-bar.verified { background: var(--bl-green); }
 .bl-progress .progress-bar.pending { background: var(--bl-amber); }
 .bl-legend span { display: inline-flex; align-items: center; gap: .35rem; margin-right: 1rem; font-size: .95rem; }
 .bl-dot { width: .8rem; height: .8rem; border-radius: 50%; display: inline-block; }
 
 /* Reservation code */
-.bl-code { font-size: 2.6rem; font-weight: 800; letter-spacing: .15rem; color: var(--bl-green-dark);
-  background: var(--bl-gold-soft); border: 2px dashed var(--bl-gold); border-radius: 1rem; padding: .75rem 1rem; text-align: center; }
+.bl-code { font-size: 2.6rem; font-weight: 800; letter-spacing: .15rem; color: var(--bl-heading);
+  background: var(--bl-soft); border: 2px dashed var(--bl-gold); border-radius: 1rem; padding: .75rem 1rem; text-align: center; }
 
 /* Empty state */
-.bl-empty { text-align: center; padding: 2rem 1rem; color: #6c6657; }
+.bl-empty { text-align: center; padding: 2rem 1rem; color: var(--bl-muted-text); }
 .bl-empty .bl-empty-icon { font-size: 2.2rem; }
 
-.bl-stat { font-size: 1.8rem; font-weight: 800; color: var(--bl-green-dark); line-height: 1; }
-.bl-muted { color: #6c6657; }
+.bl-stat { font-size: 1.8rem; font-weight: 800; color: var(--bl-heading); line-height: 1; }
+.bl-muted { color: var(--bl-muted-text); }
 .bl-gallery img { width: 100%; border-radius: .75rem; aspect-ratio: 4 / 3; object-fit: cover; }
 .stars { color: var(--bl-gold); letter-spacing: .1rem; }
 .table { font-size: .95rem; }
+
+/* Theme toggle and header tools */
+.bl-icon-btn { min-height: 38px; min-width: 38px; border-radius: 999px; padding: .25rem .6rem; }
+.bl-soft-box { background: var(--bl-soft); color: var(--bl-text); }
+[data-bs-theme="dark"] .bl-header { background: #12382a; }
+[data-bs-theme="dark"] .table { --bs-table-bg: transparent; }
+[data-bs-theme="dark"] .bl-legend .bl-dot[style*="ece6d8"] { background: var(--bl-track) !important; }
