@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 420" font-family="Arial, sans-serif">
+  <rect width="300" height="420" fill="#ffffff" stroke="#cfc6b0"/>
+  <rect width="300" height="60" fill="#1f5c45"/>
+  <text x="150" y="38" fill="#fff" font-size="20" text-anchor="middle" font-weight="bold">SAMPLE BANK</text>
+  <text x="150" y="95" fill="#1f5c45" font-size="17" text-anchor="middle" font-weight="bold">Transfer Successful</text>
+  <g font-size="13" fill="#333">
+    <text x="20" y="140">To:</text><text x="280" y="140" text-anchor="end">Masjid Al-Noor</text>
+    <text x="20" y="170">Account:</text><text x="280" y="170" text-anchor="end">0000-0000-1234</text>
+    <text x="20" y="200">Amount:</text><text x="280" y="200" text-anchor="end">Rs 3,000</text>
+    <text x="20" y="230">Purpose:</text><text x="280" y="230" text-anchor="end">Iftar plates</text>
+    <text x="20" y="260">Date:</text><text x="280" y="260" text-anchor="end">Ramadan</text>
+  </g>
+  <line x1="20" y1="290" x2="280" y2="290" stroke="#cfc6b0" stroke-dasharray="4"/>
+  <text x="150" y="330" fill="#b3261e" font-size="22" text-anchor="middle" font-weight="bold" transform="rotate(-12 150 330)">SAMPLE ONLY</text>
+  <text x="150" y="395" fill="#888" font-size="11" text-anchor="middle">Not a real payment - BarakahLoop demo</text>
+</svg>

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Welcome{% endblock %}
+{% block content %}
+<section class="text-center bl-hero">
+  <img src="/static/img/logo.svg" alt="BarakahLoop logo" width="88" height="88" class="mb-3">
+  <h1 class="display-6 fw-bold">BarakahLoop</h1>
+  <p class="lead">Fund iftar plates, and share what's left.</p>
+  <p class="text-muted">No password. Pick a role to try the demo.</p>
+</section>
+
+<div class="row g-3 justify-content-center bl-roles">
+  <div class="col-12 col-md-4">
+    <form method="post" action="/role/masjid">
+      <button class="bl-role-btn">
+        <span class="bl-role-icon">🕌</span>
+        <span class="bl-role-name">I am a Masjid</span>
+        <span class="bl-role-desc">Plan iftar nights, verify donations, share leftovers</span>
+      </button>
+    </form>
+  </div>
+  <div class="col-12 col-md-4">
+    <form method="post" action="/role/donor">
+      <button class="bl-role-btn">
+        <span class="bl-role-icon">🤲</span>
+        <span class="bl-role-name">I am a Donor</span>
+        <span class="bl-role-desc">Sponsor plates on the nights that still need them</span>
+      </button>
+    </form>
+  </div>
+  <div class="col-12 col-md-4">
+    <form method="post" action="/role/receiver">
+      <button class="bl-role-btn">
+        <span class="bl-role-icon">🍲</span>
+        <span class="bl-role-name">I need food (Receiver)</span>
+        <span class="bl-role-desc">Reserve leftover iftar food and collect it yourself</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<div class="text-center mt-4">
+  <form method="post" action="/reset" onsubmit="return confirm('Reset all demo data to the starting sample?');">
+    <button class="btn btn-outline-secondary">Reset demo data</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,85 @@
+/* BarakahLoop - calm deep green and warm gold on cream */
+:root {
+  --bl-green: #1f5c45;
+  --bl-green-dark: #154232;
+  --bl-gold: #c9962c;
+  --bl-gold-soft: #f3e3bd;
+  --bl-cream: #fbf7ee;
+  --bl-text: #23302a;
+  --bl-amber: #d98e04;
+  --bl-red: #b3261e;
+  --bl-grey: #8a8f8c;
+}
+html, body { font-size: 17px; }
+body { background: var(--bl-cream); color: var(--bl-text); min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1; }
+a { color: var(--bl-green); }
+
+/* Header */
+.bl-header { background: var(--bl-green); color: #fff; }
+.bl-brand { color: #fff; font-weight: 700; font-size: 1.25rem; text-decoration: none; display: flex; align-items: center; gap: .5rem; }
+.bl-brand:hover { color: var(--bl-gold-soft); }
+.bl-role-badge { background: var(--bl-gold); color: #2b1d00; font-size: .85rem; }
+.bl-nav { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+.bl-nav a { color: #e8f1ec; text-decoration: none; padding: .35rem 0; }
+.bl-nav a:hover { color: var(--bl-gold-soft); text-decoration: underline; }
+
+/* Footer */
+.bl-footer { background: #efe7d6; color: #5b5546; }
+.bl-money-note { font-weight: 600; color: var(--bl-green-dark); margin-bottom: .25rem; }
+
+/* Cards */
+.bl-card { background: #fff; border-radius: 1rem; padding: 1.25rem; box-shadow: 0 2px 10px rgba(31, 92, 69, .08); border: 1px solid #efe6d2; }
+.bl-card + .bl-card { margin-top: 1rem; }
+.bl-card h2, .bl-card h3 { color: var(--bl-green-dark); }
+a.bl-card-link { text-decoration: none; color: inherit; display: block; }
+a.bl-card-link:hover .bl-card { border-color: var(--bl-gold); }
+
+/* Home */
+.bl-hero h1 { color: var(--bl-green-dark); }
+.bl-role-btn { width: 100%; min-height: 170px; border: 2px solid var(--bl-green); background: #fff; border-radius: 1.25rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; padding: 1.25rem;
+  transition: transform .1s, background .1s; }
+.bl-role-btn:hover, .bl-role-btn:focus { background: var(--bl-gold-soft); transform: translateY(-2px); }
+.bl-role-icon { font-size: 2.2rem; }
+.bl-role-name { font-size: 1.25rem; font-weight: 700; color: var(--bl-green-dark); }
+.bl-role-desc { color: #5b5546; font-size: .95rem; }
+
+/* Buttons: large tap targets */
+.btn { min-height: 44px; border-radius: .75rem; }
+.btn-sm { min-height: 36px; }
+.btn-bl { background: var(--bl-green); color: #fff; border: none; }
+.btn-bl:hover, .btn-bl:focus { background: var(--bl-green-dark); color: #fff; }
+.btn-gold { background: var(--bl-gold); color: #2b1d00; border: none; font-weight: 600; }
+.btn-gold:hover { background: #b5841f; color: #2b1d00; }
+.form-control, .form-select { min-height: 44px; font-size: 1rem; border-radius: .6rem; }
+
+/* Status badges */
+.st { display: inline-block; padding: .2rem .6rem; border-radius: 999px; font-size: .85rem; font-weight: 600; color: #fff; }
+.st-Pending, .st-Held { background: var(--bl-amber); }
+.st-Verified, .st-Collected, .st-Open, .st-Served { background: var(--bl-green); }
+.st-Rejected, .st-Cancelled, .st-Refund { background: var(--bl-red); }
+.st-Expired, .st-Closed { background: var(--bl-grey); }
+.st-Reserved { background: var(--bl-gold); color: #2b1d00; }
+.badge-new { background: var(--bl-gold-soft); color: #6b4c0b; border: 1px solid var(--bl-gold); border-radius: 999px; padding: .1rem .55rem; font-size: .8rem; font-weight: 700; }
+
+/* Progress bar */
+.bl-progress { height: 1.6rem; border-radius: .8rem; background: #ece6d8; }
+.bl-progress .progress-bar.verified { background: var(--bl-green); }
+.bl-progress .progress-bar.pending { background: var(--bl-amber); }
+.bl-legend span { display: inline-flex; align-items: center; gap: .35rem; margin-right: 1rem; font-size: .95rem; }
+.bl-dot { width: .8rem; height: .8rem; border-radius: 50%; display: inline-block; }
+
+/* Reservation code */
+.bl-code { font-size: 2.6rem; font-weight: 800; letter-spacing: .15rem; color: var(--bl-green-dark);
+  background: var(--bl-gold-soft); border: 2px dashed var(--bl-gold); border-radius: 1rem; padding: .75rem 1rem; text-align: center; }
+
+/* Empty state */
+.bl-empty { text-align: center; padding: 2rem 1rem; color: #6c6657; }
+.bl-empty .bl-empty-icon { font-size: 2.2rem; }
+
+.bl-stat { font-size: 1.8rem; font-weight: 800; color: var(--bl-green-dark); line-height: 1; }
+.bl-muted { color: #6c6657; }
+.bl-gallery img { width: 100%; border-radius: .75rem; aspect-ratio: 4 / 3; object-fit: cover; }
+.stars { color: var(--bl-gold); letter-spacing: .1rem; }
+.table { font-size: .95rem; }

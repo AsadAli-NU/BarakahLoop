@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" font-family="Arial, sans-serif">
+  <rect width="400" height="300" fill="#8a5a12"/>
+  <circle cx="320" cy="70" r="40" fill="#c9962c" opacity=".9"/>
+  <circle cx="335" cy="60" r="34" fill="#8a5a12"/>
+  <rect x="40" y="190" width="320" height="18" rx="9" fill="#fbf7ee" opacity=".85"/>
+  <circle cx="110" cy="175" r="22" fill="#fbf7ee" opacity=".7"/>
+  <circle cx="200" cy="175" r="22" fill="#fbf7ee" opacity=".7"/>
+  <circle cx="290" cy="175" r="22" fill="#fbf7ee" opacity=".7"/>
+  <text x="200" y="250" fill="#fff" font-size="22" text-anchor="middle" font-weight="bold">Last Ramadan</text>
+  <text x="200" y="276" fill="#f3e3bd" font-size="15" text-anchor="middle">Biryani pots (placeholder)</text>
+</svg>
