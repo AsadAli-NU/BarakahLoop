@@ -106,3 +106,50 @@ def night_status(night_id: int, request: Request, status: str = Form(...),
 def profile(request: Request, session: Session = Depends(get_session)):
     mid = masjid_id(request)
     return render(request, "profile.html", **sv.public_profile(session, sv.get_masjid(session, mid)))
+
+
+# ---------------- Donations review ----------------
+@router.get("/donations")
+def donations_review(request: Request, session: Session = Depends(get_session)):
+    mid = masjid_id(request)
+    sv.expire_holds(session)
+    pending = session.exec(select(Donation).join(Night).where(
+        Night.masjid_id == mid, Donation.status == DonationStatus.PENDING
+    ).order_by(Donation.created_at)).all()
+    rows = [(d, session.get(Night, d.night_id), sv.donor_label(session, d)) for d in pending]
+    recent = session.exec(select(Donation).join(Night).where(
+        Night.masjid_id == mid, Donation.status.in_([DonationStatus.VERIFIED, DonationStatus.REJECTED])
+    ).order_by(Donation.id.desc()).limit(10)).all()
+    recent_rows = [(d, session.get(Night, d.night_id), sv.donor_label(session, d)) for d in recent]
+    return render(request, "masjid/donations.html", rows=rows, recent=recent_rows)
+
+
+def own_donation(session: Session, mid: int, donation_id: int) -> Donation:
+    d = session.get(Donation, donation_id)
+    if d is None or session.get(Night, d.night_id).masjid_id != mid:
+        raise sv.RuleError("Donation not found.")
+    return d
+
+
+@router.post("/donations/{donation_id}/verify")
+def donation_verify(donation_id: int, request: Request, session: Session = Depends(get_session),
+                    plates: int | None = Form(None)):
+    mid = masjid_id(request)
+    try:
+        sv.verify_donation(session, own_donation(session, mid, donation_id), plates)
+        flash(request, "Donation verified. The progress bar is updated.")
+    except sv.RuleError as e:
+        flash(request, str(e), "danger")
+    return go("/masjid/donations")
+
+
+@router.post("/donations/{donation_id}/reject")
+def donation_reject(donation_id: int, request: Request, session: Session = Depends(get_session),
+                    reason: str = Form("")):
+    mid = masjid_id(request)
+    try:
+        sv.reject_donation(session, own_donation(session, mid, donation_id), reason)
+        flash(request, "Donation rejected. The donor can resubmit once.", "warning")
+    except sv.RuleError as e:
+        flash(request, str(e), "danger")
+    return go("/masjid/donations")

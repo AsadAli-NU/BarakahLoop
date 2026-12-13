@@ -1,0 +1,13 @@
+{# Counts down to a time given in data-until (ISO, Pakistan time). #}
+<script>
+  function tick() {
+    const nowPk = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Karachi' }));
+    document.querySelectorAll('[data-until]').forEach(el => {
+      const ms = new Date(el.dataset.until) - nowPk;
+      if (ms <= 0) { el.textContent = 'time is up'; return; }
+      const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000), s = Math.floor(ms % 60000 / 1000);
+      el.textContent = (h ? h + 'h ' : '') + m + 'm ' + String(s).padStart(2, '0') + 's left';
+    });
+  }
+  tick(); setInterval(tick, 1000);
+</script>

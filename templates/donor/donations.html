@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status, empty %}
+{% block title %}My donations{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">My donations</h1>
+{% for d, n, m in rows %}
+  <div class="bl-card">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+      <div><strong>{{ n.title }}</strong> · {{ m.name }}<br>
+        <span class="bl-muted">{{ d.plates_requested }} plates · {{ d.amount|rs }}{% if d.dedication %} · "{{ d.dedication }}"{% endif %}{% if d.hide_name %} · name hidden{% endif %}</span></div>
+      <div class="text-end">{{ status(d.status) }}
+        {% if d.status == 'Verified' and d.plates_verified != d.plates_requested %}<div class="small">{{ d.plates_verified }} of {{ d.plates_requested }} verified</div>{% endif %}</div>
+    </div>
+    {% if d.status == 'Held' %}
+      <div class="mt-2">Plates held: <strong data-until="{{ d.held_until.isoformat() }}"></strong></div>
+      <a href="/donor/donation/{{ d.id }}/pay" class="btn btn-gold mt-2">Pay and upload receipt</a>
+    {% elif d.status == 'Pending' %}
+      <div class="mt-2 bl-muted">Waiting for the masjid to check its account. Transaction {{ d.transaction_id }}.</div>
+    {% elif d.status == 'Rejected' %}
+      <div class="mt-2 text-danger">Reason: {{ d.reject_reason }}</div>
+      {% if not d.resubmitted %}<a href="/donor/donation/{{ d.id }}/receipt" class="btn btn-outline-danger mt-2">Resubmit with corrected receipt</a>{% endif %}
+    {% elif d.status == 'Expired' %}
+      <div class="mt-2 bl-muted">No proof within 2 hours, so the plates were reopened.</div>
+    {% elif d.status == 'Refund due' %}
+      <div class="mt-2 fw-semibold">The masjid will refund you.</div>
+    {% endif %}
+  </div>
+{% else %}
+  <div class="bl-card">{{ empty('🤲', 'No donations yet. Find a night that needs plates.') }}
+    <div class="text-center"><a href="/donor" class="btn btn-bl">Browse masjids</a></div></div>
+{% endfor %}
+{% endblock %}
+{% block money_footer %}<div class="bl-money-note">Payments go directly to the masjid.</div>{% endblock %}
+{% block scripts %}{% include "_countdown.html" %}{% endblock %}

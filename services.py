@@ -3,14 +3,14 @@
 Every rule from the brief lives here, so the routes stay thin and the
 rules are easy to test with pytest.
 """
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlmodel import Session, func, select
 
 from models import (
     ActivityLog, Donation, DonationStatus, Feedback, Masjid, Night, NightStatus,
-    Notification,
+    Notification, User,
 )
 
 PKT = ZoneInfo("Asia/Karachi")
@@ -219,3 +219,121 @@ def public_profile(session: Session, masjid: Masjid) -> dict:
         Feedback.masjid_id == masjid.id, Feedback.comment != ""
     ).order_by(Feedback.created_at.desc())).all()
     return {**masjid_card(session, masjid), "gallery": GALLERY, "comments": comments}
+
+
+# ================= Phase 4: sponsor flow and donation review =================
+HOLD_HOURS = 2
+
+
+def hold_plates(session: Session, night: Night, donor_id: int, plates: int,
+                dedication: str = "", hide_name: bool = False) -> Donation:
+    """Donor chooses plates: create a Held donation for 2 hours (plates count as taken)."""
+    expire_holds(session)
+    if not accepts_donations(night):
+        raise RuleError("Donations are closed for this night.")
+    open_plates = plate_counts(session, night)["open"]
+    if plates < 1:
+        raise RuleError("Choose at least 1 plate.")
+    if plates > open_plates:
+        raise RuleError(f"Only {open_plates} plates are open for this night.")
+    t = now()
+    d = Donation(night_id=night.id, donor_id=donor_id, plates_requested=plates,
+                 amount=plates * night.price, dedication=dedication.strip()[:200],
+                 hide_name=hide_name, status=DonationStatus.HELD,
+                 held_until=t + timedelta(hours=HOLD_HOURS), created_at=t)
+    session.add(d)
+    session.commit()
+    session.refresh(d)
+    return d
+
+
+def transaction_id_used(session: Session, txn: str, except_id: int | None = None) -> bool:
+    q = select(Donation).where(Donation.transaction_id == txn)
+    if except_id:
+        q = q.where(Donation.id != except_id)
+    return session.exec(q).first() is not None
+
+
+def submit_proof(session: Session, donation: Donation, receipt_path: str, transaction_id: str) -> None:
+    """Upload receipt + transaction ID.
+
+    Held (within 2 hours)  -> Pending
+    Rejected (first time)  -> Pending again, marked resubmitted
+    """
+    expire_holds(session)
+    session.refresh(donation)
+    txn = transaction_id.strip().upper()
+    if not txn:
+        raise RuleError("Enter the transaction ID from your receipt.")
+    if not receipt_path:
+        raise RuleError("Upload a receipt image (or use the sample receipt).")
+
+    if donation.status == DonationStatus.HELD:
+        pass  # still inside the 2-hour hold
+    elif donation.status == DonationStatus.REJECTED:
+        if donation.resubmitted:
+            raise RuleError("This donation was already resubmitted once.")
+        night = session.get(Night, donation.night_id)
+        if not accepts_donations(night):
+            raise RuleError("Donations are closed for this night.")
+        if donation.plates_requested > plate_counts(session, night)["open"]:
+            raise RuleError("Those plates have been taken by other donors in the meantime.")
+        donation.resubmitted = True
+        donation.reject_reason = ""
+    elif donation.status == DonationStatus.EXPIRED:
+        raise RuleError("This hold expired after 2 hours and the plates were reopened. Please sponsor again.")
+    else:
+        raise RuleError("Proof has already been sent for this donation.")
+
+    if transaction_id_used(session, txn, except_id=donation.id):
+        raise RuleError("This transaction ID has already been used.")
+
+    donation.transaction_id = txn
+    donation.receipt_path = receipt_path
+    donation.status = DonationStatus.PENDING
+    session.add(donation)
+    session.commit()
+
+
+def donor_label(session: Session, donation: Donation) -> str:
+    """Name shown to the masjid and on lists: the donor's name or 'Anonymous donor'."""
+    if donation.hide_name:
+        return "Anonymous donor"
+    user = session.get(User, donation.donor_id)
+    return user.name if user else "Donor"
+
+
+def verify_donation(session: Session, donation: Donation, plates: int | None = None) -> None:
+    """Masjid checked its own account. plates=None verifies all; a smaller number = 'Verify fewer'."""
+    if donation.status != DonationStatus.PENDING:
+        raise RuleError("Only Pending donations can be verified.")
+    if plates is None:
+        plates = donation.plates_requested
+    if plates < 1 or plates > donation.plates_requested:
+        raise RuleError(f"Enter a number between 1 and {donation.plates_requested}.")
+    night = session.get(Night, donation.night_id)
+    donation.plates_verified = plates
+    donation.status = DonationStatus.VERIFIED
+    session.add(donation)
+    fewer = plates < donation.plates_requested
+    notify(session, donation.donor_id,
+           f"Your donation for {night.title} was verified: {plates} plate(s)"
+           + (f" (of {donation.plates_requested} requested)." if fewer else ". JazakAllah khair!"))
+    log(session, night.masjid_id, "Verify fewer" if fewer else "Verify",
+        f"{donor_label(session, donation)}: {plates} plates, {donation.transaction_id}")
+    session.commit()
+
+
+def reject_donation(session: Session, donation: Donation, reason: str) -> None:
+    if donation.status != DonationStatus.PENDING:
+        raise RuleError("Only Pending donations can be rejected.")
+    if not reason.strip():
+        raise RuleError("A reason is required to reject a donation.")
+    night = session.get(Night, donation.night_id)
+    donation.status = DonationStatus.REJECTED
+    donation.reject_reason = reason.strip()[:300]
+    session.add(donation)
+    notify(session, donation.donor_id,
+           f"Your donation for {night.title} was rejected: {donation.reject_reason}")
+    log(session, night.masjid_id, "Reject", f"{donor_label(session, donation)}: {donation.reject_reason}")
+    session.commit()

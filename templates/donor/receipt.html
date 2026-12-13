@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status %}
+{% block title %}Upload receipt{% endblock %}
+{% block content %}
+<div class="bl-card mx-auto" style="max-width: 560px">
+  <h1 class="h4">Upload your receipt</h1>
+  <p class="bl-muted">{{ d.plates_requested }} plates for {{ night.title }} · {{ d.amount|rs }} · {{ status(d.status) }}
+    {% if d.status == 'Held' %}<br><span data-until="{{ d.held_until.isoformat() }}"></span>{% endif %}</p>
+  {% if d.status == 'Rejected' %}
+    <div class="alert alert-danger">Rejected: {{ d.reject_reason }}<br>You can resubmit once with a corrected receipt.</div>
+  {% endif %}
+  {% if d.status == 'Held' or (d.status == 'Rejected' and not d.resubmitted) %}
+  <form method="post" action="/donor/donation/{{ d.id }}/receipt" enctype="multipart/form-data" id="receiptForm">
+    <div class="mb-3">
+      <label class="form-label" for="receipt">Receipt image</label>
+      <input class="form-control" type="file" id="receipt" name="receipt" accept="image/png,image/jpeg,image/webp,image/gif">
+      <div class="form-text">No faces in photos, please. Max 5 MB.</div>
+    </div>
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="checkbox" id="use_sample" name="use_sample" value="true" onchange="sample(this)">
+      <label class="form-check-label" for="use_sample">Use sample receipt (demo)</label>
+    </div>
+    <img id="samplePreview" src="/static/img/sample_receipt.svg" alt="Sample receipt" class="mb-3 d-none" style="max-width: 160px; border-radius: .5rem">
+    <div class="mb-3">
+      <label class="form-label" for="transaction_id">Transaction ID</label>
+      <input class="form-control" id="transaction_id" name="transaction_id" required maxlength="40" placeholder="e.g. TXN-482913"
+             value="{{ d.transaction_id or '' }}">
+    </div>
+    <button class="btn btn-gold btn-lg w-100">Send proof to the masjid</button>
+  </form>
+  {% else %}
+    <div class="alert alert-secondary mb-0">Proof cannot be sent for this donation any more.</div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block money_footer %}<div class="bl-money-note">Payments go directly to the masjid.</div>{% endblock %}
+{% block scripts %}
+{% include "_countdown.html" %}
+<script>
+  // "Use sample receipt": fills a random sample transaction ID and shows the sample image.
+  function sample(box) {
+    document.getElementById('samplePreview').classList.toggle('d-none', !box.checked);
+    document.getElementById('receipt').disabled = box.checked;
+    const t = document.getElementById('transaction_id');
+    if (box.checked && !t.value) t.value = 'TXN-' + Math.floor(100000 + Math.random() * 900000);
+  }
+</script>
+{% endblock %}

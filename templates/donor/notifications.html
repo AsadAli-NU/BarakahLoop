@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Notifications</h1>
+{% for n in items %}
+  <div class="bl-card"><div>{{ n.message }}</div><div class="small bl-muted mt-1">{{ n.created_at|dt }}</div></div>
+{% else %}
+  <div class="bl-card">{{ empty('🔔', 'No notifications yet.') }}</div>
+{% endfor %}
+{% endblock %}

@@ -1,11 +1,19 @@
 """Pages for the Donor role (acts as demo donor Omar)."""
-from fastapi import APIRouter, Depends, Request
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from sqlmodel import Session, select
 
 import services as sv
 from database import get_session
-from models import Masjid, Night
-from web import go, render, require_role
+from models import Donation, DonationStatus, Masjid, Night, Notification
+from seed import SAMPLE_RECEIPT
+from web import flash, go, render, require_role
+
+UPLOAD_DIR = Path("static/uploads")
+ALLOWED_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
+MAX_UPLOAD = 5 * 1024 * 1024  # 5 MB
 
 router = APIRouter(prefix="/donor")
 
@@ -46,3 +54,111 @@ def night_detail(night_id: int, request: Request, session: Session = Depends(get
     sv.expire_holds(session)
     return render(request, "donor/night.html", night=night, masjid=session.get(Masjid, night.masjid_id),
                   c=sv.plate_counts(session, night), open_for_donations=sv.accepts_donations(night))
+
+
+# ---------------- Sponsor flow ----------------
+@router.get("/night/{night_id}/sponsor")
+def sponsor_form(night_id: int, request: Request, session: Session = Depends(get_session)):
+    donor_id(request)
+    night = session.get(Night, night_id)
+    if night is None:
+        return go("/donor")
+    sv.expire_holds(session)
+    return render(request, "donor/sponsor.html", night=night, masjid=session.get(Masjid, night.masjid_id),
+                  c=sv.plate_counts(session, night))
+
+
+@router.post("/night/{night_id}/sponsor")
+def sponsor_submit(night_id: int, request: Request, session: Session = Depends(get_session),
+                   plates: int = Form(...), dedication: str = Form(""), hide_name: bool = Form(False)):
+    uid = donor_id(request)
+    night = session.get(Night, night_id)
+    try:
+        d = sv.hold_plates(session, night, uid, plates, dedication, hide_name)
+    except sv.RuleError as e:
+        flash(request, str(e), "danger")
+        return go(f"/donor/night/{night_id}/sponsor")
+    flash(request, f"{plates} plate(s) held for you for 2 hours. Please pay the masjid and upload proof.")
+    return go(f"/donor/donation/{d.id}/pay")
+
+
+def own_donation(session: Session, uid: int, donation_id: int) -> Donation:
+    d = session.get(Donation, donation_id)
+    if d is None or d.donor_id != uid:
+        raise sv.RuleError("Donation not found.")
+    return d
+
+
+@router.get("/donation/{donation_id}/pay")
+def pay_page(donation_id: int, request: Request, session: Session = Depends(get_session)):
+    uid = donor_id(request)
+    sv.expire_holds(session)
+    d = own_donation(session, uid, donation_id)
+    night = session.get(Night, d.night_id)
+    return render(request, "donor/pay.html", d=d, night=night, masjid=session.get(Masjid, night.masjid_id))
+
+
+@router.get("/donation/{donation_id}/receipt")
+def receipt_page(donation_id: int, request: Request, session: Session = Depends(get_session)):
+    uid = donor_id(request)
+    sv.expire_holds(session)
+    d = own_donation(session, uid, donation_id)
+    return render(request, "donor/receipt.html", d=d, night=session.get(Night, d.night_id))
+
+
+async def save_upload(file: UploadFile) -> str:
+    """Save an uploaded receipt image under static/uploads and return its URL."""
+    ext = ALLOWED_TYPES.get(file.content_type or "")
+    if ext is None:
+        raise sv.RuleError("Please upload a PNG, JPG, WEBP or GIF image.")
+    data = await file.read()
+    if len(data) > MAX_UPLOAD:
+        raise sv.RuleError("The image is too large (max 5 MB).")
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    name = f"{uuid.uuid4().hex}{ext}"
+    (UPLOAD_DIR / name).write_bytes(data)
+    return f"/static/uploads/{name}"
+
+
+@router.post("/donation/{donation_id}/receipt")
+async def receipt_submit(donation_id: int, request: Request, session: Session = Depends(get_session),
+                         transaction_id: str = Form(""), use_sample: bool = Form(False),
+                         receipt: UploadFile | None = File(None)):
+    uid = donor_id(request)
+    d = own_donation(session, uid, donation_id)
+    try:
+        if use_sample:
+            path = SAMPLE_RECEIPT
+        elif receipt is not None and receipt.filename:
+            path = await save_upload(receipt)
+        else:
+            path = ""
+        sv.submit_proof(session, d, path, transaction_id)
+    except sv.RuleError as e:
+        session.rollback()
+        flash(request, str(e), "danger")
+        return go(f"/donor/donation/{donation_id}/receipt")
+    flash(request, "Thank you! The masjid will check its account and verify your donation.")
+    return go("/donor/donations")
+
+
+# ---------------- My donations and notifications ----------------
+@router.get("/donations")
+def my_donations(request: Request, session: Session = Depends(get_session)):
+    uid = donor_id(request)
+    sv.expire_holds(session)
+    donations = session.exec(select(Donation).where(Donation.donor_id == uid)
+                             .order_by(Donation.created_at.desc())).all()
+    rows = []
+    for d in donations:
+        night = session.get(Night, d.night_id)
+        rows.append((d, night, session.get(Masjid, night.masjid_id)))
+    return render(request, "donor/donations.html", rows=rows, now=sv.now())
+
+
+@router.get("/notifications")
+def notifications(request: Request, session: Session = Depends(get_session)):
+    uid = donor_id(request)
+    items = session.exec(select(Notification).where(Notification.user_id == uid)
+                         .order_by(Notification.created_at.desc())).all()
+    return render(request, "donor/notifications.html", items=items)
