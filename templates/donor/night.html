@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import progress, dish, status %}
+{% block title %}{{ night.title }}{% endblock %}
+{% block content %}
+<a href="/donor/masjid/{{ masjid.id }}" class="d-inline-block mb-2">← {{ masjid.name }}</a>
+<div class="bl-card">
+  <div class="d-flex justify-content-between flex-wrap gap-2">
+    <h1 class="h3 mb-1">{{ night.title }}</h1>{{ status(night.status) }}
+  </div>
+  <div class="bl-muted">{{ night.date|d }}</div>
+  <div class="row mt-3 g-3">
+    <div class="col-6"><div class="small bl-muted">Dish</div><div class="fw-semibold">{{ dish(night) }}</div></div>
+    <div class="col-6"><div class="small bl-muted">Price per plate</div><div class="fw-semibold">{{ night.price|rs }}</div></div>
+  </div>
+  <div class="mt-4">{{ progress(c) }}</div>
+  <div class="mt-3">
+    {% if open_for_donations and c.open > 0 %}
+      <a href="/donor/night/{{ night.id }}/sponsor" class="btn btn-gold btn-lg">Sponsor plates</a>
+      <div class="small bl-muted mt-2">Donations close {{ night.deadline|dt }}</div>
+    {% elif open_for_donations %}
+      <div class="alert alert-success mb-0">Fully sponsored. JazakAllah khair!</div>
+    {% else %}
+      <div class="alert alert-secondary mb-0">Donations are closed for this night.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block money_footer %}<div class="bl-money-note">Payments go directly to the masjid.</div>{% endblock %}

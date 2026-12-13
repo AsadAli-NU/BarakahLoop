@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status, dish, empty %}
+{% block title %}Nights{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Iftar nights</h1>
+  <a href="/masjid/nights/new" class="btn btn-bl">+ New night</a>
+</div>
+{% for n, c in rows %}
+  <div class="bl-card">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+      <div>
+        <strong>{{ n.title }}</strong> {{ status(n.status) }}<br>
+        <span class="bl-muted">{{ n.date|d }} · {{ dish(n) }} · {{ n.price|rs }} per plate</span>
+      </div>
+      <div class="text-end">
+        <div><strong>{{ c.verified }}</strong> verified · {{ c.pending + c.held }} pending · {{ c.open }} open / {{ n.target }}</div>
+        <div class="bl-muted small">Donations close {{ n.deadline|dt }}</div>
+      </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      {% if n.status != 'Cancelled' %}
+        <a href="/masjid/nights/{{ n.id }}/edit" class="btn btn-sm btn-outline-success">Edit</a>
+        {% if n.status in ['Served', 'Closed'] %}<a href="/masjid/nights/{{ n.id }}/report" class="btn btn-sm btn-outline-success">Night report</a>{% endif %}
+        {% for s, label in [('Open', 'Reopen'), ('Closed', 'Close donations'), ('Served', 'Mark served')] if s != n.status %}
+          <form method="post" action="/masjid/nights/{{ n.id }}/status"><input type="hidden" name="status" value="{{ s }}">
+            <button class="btn btn-sm btn-outline-secondary">{{ label }}</button></form>
+        {% endfor %}
+        <form method="post" action="/masjid/nights/{{ n.id }}/status"
+              onsubmit="return confirm('Cancel {{ n.title }}? All pending and verified donations will be marked Refund due.');">
+          <input type="hidden" name="status" value="Cancelled"><button class="btn btn-sm btn-outline-danger">Cancel night</button></form>
+      {% endif %}
+    </div>
+  </div>
+{% else %}
+  <div class="bl-card">{{ empty('🌙', 'No nights yet.') }}</div>
+{% endfor %}
+{% endblock %}

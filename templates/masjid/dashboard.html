@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import progress, dish, empty %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">{{ masjid.name }}</h1>
+<div class="row g-3 mb-3">
+  <div class="col-12 col-md-6">
+    <a class="bl-card-link" href="/masjid/donations"><div class="bl-card h-100">
+      <div class="bl-muted">Donations waiting for review</div>
+      <div class="bl-stat mt-1">{{ pending }}</div>
+      <div class="mt-2">{% if pending %}Review now →{% else %}All caught up{% endif %}</div>
+    </div></a>
+  </div>
+  <div class="col-12 col-md-6">
+    <a class="bl-card-link" href="/masjid/leftovers"><div class="bl-card h-100">
+      <div class="bl-muted">Live leftover posts</div>
+      <div class="bl-stat mt-1">{{ live_posts|default([])|length }}</div>
+      <div class="mt-2">Share leftovers →</div>
+    </div></a>
+  </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h2 class="h5 mb-0">Upcoming nights</h2>
+  <a href="/masjid/nights/new" class="btn btn-bl">+ New night</a>
+</div>
+{% for n, c in nights %}
+  <div class="bl-card">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+      <div><strong>{{ n.title }}</strong> · {{ n.date|d }} · {{ dish(n) }}</div>
+      <a href="/masjid/nights/{{ n.id }}/edit">Edit</a>
+    </div>
+    <div class="mt-2">{{ progress(c) }}</div>
+  </div>
+{% else %}
+  <div class="bl-card">{{ empty('🌙', 'No upcoming nights yet. Post one to start receiving sponsors.') }}</div>
+{% endfor %}
+{% endblock %}

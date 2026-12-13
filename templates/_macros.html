@@ -1,0 +1,26 @@
+{# Small reusable pieces #}
+{% macro status(s) -%}
+  <span class="st st-{{ s.split(' ')[0] }}">{{ s }}</span>
+{%- endmacro %}
+
+{% macro progress(c) -%}
+  <div class="progress bl-progress" role="progressbar" aria-label="Plates funded"
+       aria-valuenow="{{ c.verified }}" aria-valuemin="0" aria-valuemax="{{ c.target }}">
+    <div class="progress-bar verified" style="width: {{ c.verified_pct }}%"></div>
+    <div class="progress-bar pending" style="width: {{ c.pending_pct }}%"></div>
+  </div>
+  <p class="mt-2 mb-1 fw-semibold">{{ c.verified }} verified, {{ c.pending + c.held }} pending, {{ c.open }} open of {{ c.target }}</p>
+  <div class="bl-legend bl-muted">
+    <span><i class="bl-dot" style="background: var(--bl-green)"></i>Verified</span>
+    <span><i class="bl-dot" style="background: var(--bl-amber)"></i>Pending{% if c.held %} (incl. {{ c.held }} on hold){% endif %}</span>
+    <span><i class="bl-dot" style="background: #ece6d8; border: 1px solid #ccc"></i>Open</span>
+  </div>
+{%- endmacro %}
+
+{% macro dish(n) -%}{{ 'To be announced' if n.dish_tba else n.dish }}{%- endmacro %}
+
+{% macro stars(n) -%}<span class="stars" aria-label="{{ n }} out of 5">{{ '★' * (n|round|int) }}{{ '☆' * (5 - (n|round|int)) }}</span>{%- endmacro %}
+
+{% macro empty(icon, text) -%}
+  <div class="bl-empty"><div class="bl-empty-icon">{{ icon }}</div><p class="mb-0">{{ text }}</p></div>
+{%- endmacro %}

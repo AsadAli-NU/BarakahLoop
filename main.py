@@ -12,6 +12,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from routes import common, donor, masjid, receiver
 from seed import seed_if_empty
+from services import RuleError
 from web import WrongRole, flash, go
 
 
@@ -36,3 +37,10 @@ for r in (masjid, donor, receiver):
 async def wrong_role_handler(request: Request, exc: WrongRole):
     flash(request, "Please choose the right role to open that page.", "warning")
     return go("/")
+
+
+@app.exception_handler(RuleError)
+async def rule_error_handler(request: Request, exc: RuleError):
+    # A broken rule outside a form (e.g. a wrong id): show it and go back.
+    flash(request, str(exc), "danger")
+    return go(request.headers.get("referer") or "/")

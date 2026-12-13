@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stars, progress, dish, empty %}
+{% block title %}{{ masjid.name }}{% endblock %}
+{% block content %}
+<div class="bl-card">
+  <div class="d-flex justify-content-between align-items-start gap-2">
+    <div>
+      <h1 class="h3 mb-1">{{ masjid.name }}</h1>
+      <div class="bl-muted">{{ masjid.address }}</div>
+    </div>
+    {% if is_new %}<span class="badge-new" title="New on the app, not unverified">NEW</span>{% endif %}
+  </div>
+  {% if is_new %}<p class="small bl-muted mt-2 mb-0">NEW means new on BarakahLoop (fewer than 10 served nights). It does not mean unverified.</p>{% endif %}
+  <div class="d-flex flex-wrap gap-4 mt-3">
+    <div><div class="bl-stat">{{ "{:,}".format(plates_served) }}</div><div class="small bl-muted">plates served</div></div>
+    <div><div class="bl-stat">{{ served_nights }}</div><div class="small bl-muted">served nights</div></div>
+    <div>{% if rating %}<div class="bl-stat">{{ rating }}</div><div class="small">{{ stars(rating) }} ({{ rating_count }} ratings)</div>
+         {% else %}<div class="small bl-muted mt-2">No ratings yet</div>{% endif %}</div>
+  </div>
+</div>
+
+{% if nights is defined %}
+<h2 class="h5 mt-4">Upcoming nights</h2>
+{% for n, c in nights %}
+  <a class="bl-card-link" href="/donor/night/{{ n.id }}"><div class="bl-card">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+      <div><strong>{{ n.title }}</strong> · {{ n.date|d }}</div><div>{{ dish(n) }} · {{ n.price|rs }} / plate</div>
+    </div>
+    <div class="mt-2">{{ progress(c) }}</div>
+  </div></a>
+{% else %}
+  <div class="bl-card">{{ empty('🌙', 'No upcoming nights right now. Check back soon.') }}</div>
+{% endfor %}
+{% endif %}
+
+<h2 class="h5 mt-4">Last Ramadan</h2>
+<div class="row g-2 bl-gallery">
+  {% for img in gallery %}<div class="col-4"><img src="{{ img }}" alt="Last Ramadan placeholder image {{ loop.index }}"></div>{% endfor %}
+</div>
+
+<h2 class="h5 mt-4">What people say</h2>
+{% for f in comments %}
+  <div class="bl-card"><div>{{ stars(f.stars) }} <span class="small bl-muted">· {{ 'Donor' if f.author_type == 'donor' else 'Receiver' }}</span></div>
+    <div class="mt-1">{{ f.comment }}</div></div>
+{% else %}
+  <div class="bl-card">{{ empty('💬', 'No comments yet.') }}</div>
+{% endfor %}
+{% endblock %}
