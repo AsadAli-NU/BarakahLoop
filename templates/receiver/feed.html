@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+{% block title %}Food near you{% endblock %}
+{% block content %}
+<h1 class="h3">Iftar food to collect</h1>
+<p class="bl-muted">Reserve servings, get a code, and collect them yourself at the masjid. No delivery.</p>
+{% for i in posts %}
+  <div class="bl-card">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+      <div>
+        <h2 class="h5 mb-1">{{ i.post.dish }}</h2>
+        <div class="bl-muted">{{ i.masjid.name }}</div>
+        <div class="small mt-1">📍 {{ i.post.pickup_place }}</div>
+      </div>
+      <div class="text-end"><div class="bl-stat">{{ i.c.public_left }}</div><div class="small bl-muted">servings left</div></div>
+    </div>
+    <div class="row g-2 mt-2 small">
+      <div class="col-6">Reserve by<br><strong>{{ i.post.reserve_by|dt }}</strong></div>
+      <div class="col-6">Collect by<br><strong>{{ i.post.collect_by|dt }}</strong></div>
+    </div>
+    {% if i.can_reserve %}
+      <a href="/receiver/post/{{ i.post.id }}" class="btn btn-gold btn-lg w-100 mt-3">Reserve</a>
+    {% else %}
+      <div class="alert alert-secondary mt-3 mb-0">Reservations closed. Codes already given can still be collected.</div>
+    {% endif %}
+  </div>
+{% else %}
+  <div class="bl-card">{{ empty('🍲', 'No food to collect right now. Masjids post leftovers after iftar, so check back then.') }}</div>
+{% endfor %}
+{% endblock %}

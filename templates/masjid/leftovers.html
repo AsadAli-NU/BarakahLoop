@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status, empty %}
+{% block title %}Leftovers{% endblock %}
+{% block content %}
+<h1 class="h3">Leftovers (RizqRelay)</h1>
+
+<div class="bl-card">
+  <h2 class="h5">Enter a pickup code</h2>
+  <form method="post" action="/masjid/leftovers/collect" class="d-flex gap-2 flex-wrap">
+    <input class="form-control" name="code" placeholder="BL-1234" required style="max-width: 220px; font-size: 1.2rem; text-transform: uppercase"
+           aria-label="Pickup code" autocomplete="off">
+    <button class="btn btn-bl">Mark collected</button>
+  </form>
+</div>
+
+{% for row in rows %}
+  {% set p, c = row.post, row.c %}
+  <div class="bl-card">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+      <div><h2 class="h5 mb-1">{{ p.dish }} · {{ p.total_servings }} servings</h2>
+        <div class="bl-muted small">Cooked {{ p.cooked_time|dt }} · 📍 {{ p.pickup_place }}</div>
+        <div class="small">Reserve by {{ p.reserve_by|dt }} · Collect by {{ p.collect_by|dt }}</div></div>
+      <div class="text-end">
+        {% if row.live %}<span class="st st-Open">{{ 'Live' if row.can_reserve else 'Pickup only' }}</span>
+        {% else %}<span class="st st-Closed">Handled by the masjid</span>{% endif %}
+        <div class="small mt-1">{{ c.public_left }} left · {{ c.reserved }} reserved · {{ c.collected }} collected{% if c.returned %} · {{ c.returned }} back with masjid{% endif %}</div>
+      </div>
+    </div>
+    {% if row.reservations %}
+    <div class="table-responsive mt-3"><table class="table align-middle mb-0">
+      <thead><tr><th>Code</th><th>Servings</th><th>Collect by</th><th>Status</th><th></th></tr></thead>
+      <tbody>{% for r in row.reservations %}<tr>
+        <td><strong>{{ r.code }}</strong></td><td>{{ r.servings }}</td><td>{{ r.collect_by|dt }}</td><td>{{ status(r.status) }}</td>
+        <td class="text-end">{% if r.status == 'Reserved' %}
+          <div class="d-flex gap-2 justify-content-end flex-wrap">
+            <form method="post" action="/masjid/leftovers/collect"><input type="hidden" name="code" value="{{ r.code }}">
+              <button class="btn btn-sm btn-bl">Mark collected</button></form>
+            {% if not r.extension_used %}<form method="post" action="/masjid/reservations/{{ r.id }}/extend">
+              <button class="btn btn-sm btn-outline-secondary">Give 10 extra minutes</button></form>
+            {% else %}<span class="small bl-muted">+10 min given</span>{% endif %}
+          </div>{% endif %}</td></tr>{% endfor %}
+      </tbody></table></div>
+    {% else %}<p class="bl-muted mt-2 mb-0">No reservations yet.</p>{% endif %}
+  </div>
+{% endfor %}
+
+<div class="bl-card">
+  <h2 class="h5">Post leftover food</h2>
+  <p class="small bl-muted">Only safe, freshly cooked food. Receivers collect it themselves; there is no delivery.</p>
+  {% if nights %}
+  <form method="post" action="/masjid/leftovers" class="row g-3">
+    <div class="col-12 col-md-6"><label class="form-label" for="night_id">Night</label>
+      <select class="form-select" id="night_id" name="night_id">{% for n in nights %}<option value="{{ n.id }}">{{ n.title }} · {{ n.date|d }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-6"><label class="form-label" for="dish">Dish</label>
+      <input class="form-control" id="dish" name="dish" required placeholder="e.g. Chicken Biryani"></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="total_servings">Servings</label>
+      <input class="form-control" type="number" min="1" id="total_servings" name="total_servings" required value="30"></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="cooked_time">Cooked at</label>
+      <input class="form-control" type="datetime-local" id="cooked_time" name="cooked_time" required value="{{ defaults.cooked.strftime('%Y-%m-%dT%H:%M') }}"></div>
+    <div class="col-12 col-md-6"><label class="form-label" for="pickup_place">Pickup place</label>
+      <input class="form-control" id="pickup_place" name="pickup_place" required placeholder="e.g. Back gate"></div>
+    <div class="col-6"><label class="form-label" for="reserve_by">Reserve by</label>
+      <input class="form-control" type="datetime-local" id="reserve_by" name="reserve_by" required value="{{ defaults.reserve_by.strftime('%Y-%m-%dT%H:%M') }}"></div>
+    <div class="col-6"><label class="form-label" for="collect_by">Collect by</label>
+      <input class="form-control" type="datetime-local" id="collect_by" name="collect_by" required value="{{ defaults.collect_by.strftime('%Y-%m-%dT%H:%M') }}"></div>
+    <div class="col-12"><button class="btn btn-gold btn-lg">Post leftovers</button></div>
+  </form>
+  {% else %}{{ empty('🌙', 'Create a night first.') }}{% endif %}
+</div>
+{% endblock %}

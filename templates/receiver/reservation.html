@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status %}
+{% block title %}Your code{% endblock %}
+{% block content %}
+<div class="bl-card mx-auto text-center" style="max-width: 480px">
+  <div class="mb-2">{{ status(r.status) }}</div>
+  {% if r.status == 'Reserved' %}<p class="mb-2">Show this code at the masjid</p>{% endif %}
+  <div class="bl-code my-3">{{ r.code }}</div>
+  <p class="fs-5 mb-1"><strong>{{ r.servings }}</strong> serving(s) of {{ post.dish }}</p>
+  <p class="bl-muted mb-1">{{ masjid.name }}<br>📍 {{ post.pickup_place }}</p>
+  {% if r.status == 'Reserved' %}
+    <p class="mt-3 mb-0">Collect by <strong>{{ r.collect_by|dt }}</strong><br>
+      <span class="bl-muted" data-until="{{ r.collect_by.isoformat() }}"></span></p>
+  {% elif r.status == 'Collected' %}
+    <p class="mt-3">Collected. May Allah bless your iftar.</p>
+    {% block rate %}{% endblock %}
+  {% else %}
+    <p class="mt-3 bl-muted">Not collected in time, so the food went back to the masjid.</p>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}{% include "_countdown.html" %}{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Reserve{% endblock %}
+{% block content %}
+<div class="bl-card mx-auto" style="max-width: 520px">
+  <a href="/receiver">← All food</a>
+  <h1 class="h4 mt-2">{{ post.dish }}</h1>
+  <p class="bl-muted mb-1">{{ masjid.name }} · 📍 {{ post.pickup_place }}</p>
+  <p class="mb-3"><strong>{{ c.public_left }}</strong> servings left · collect by <strong>{{ post.collect_by|dt }}</strong></p>
+  {% if can_reserve %}
+  <form method="post" action="/receiver/post/{{ post.id }}">
+    <div class="mb-3">
+      <label class="form-label" for="servings">Servings</label>
+      <select class="form-select" id="servings" name="servings">
+        {% for n in range(1, ([20 if is_group else 5, c.public_left]|min) + 1) %}<option {% if n == 1 %}selected{% endif %}>{{ n }}</option>{% endfor %}
+      </select>
+      <div class="form-text">Up to 5 servings per phone (approved groups up to 20).</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="phone">Your phone number</label>
+      <input class="form-control" id="phone" name="phone" type="tel" inputmode="tel" required
+             placeholder="0300-1234567" value="{{ phone }}">
+      <div class="form-text">Only the masjid uses it, to match your code. Donors never see it.</div>
+    </div>
+    <button class="btn btn-gold btn-lg w-100">Reserve and get my code</button>
+  </form>
+  {% else %}
+    <div class="alert alert-secondary mb-0">Reservations for this food are closed.</div>
+  {% endif %}
+</div>
+{% endblock %}

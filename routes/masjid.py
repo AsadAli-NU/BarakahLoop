@@ -1,12 +1,12 @@
 """Pages for the Masjid role (acts as admin of Masjid Al-Noor)."""
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Form, Request
 from sqlmodel import Session, func, select
 
 import services as sv
 from database import get_session
-from models import Donation, DonationStatus, Night
+from models import Donation, DonationStatus, LeftoverPost, Night, NightStatus, Reservation
 from web import flash, go, render, require_role
 
 router = APIRouter(prefix="/masjid")
@@ -35,8 +35,10 @@ def dashboard(request: Request, session: Session = Depends(get_session)):
             Night.masjid_id == mid, Donation.status == DonationStatus.PENDING)
     ).one()
     nights = [(n, sv.plate_counts(session, n)) for n in sv.upcoming_nights(session, mid)]
+    sv.expire_reservations(session)
+    posts = [(p, sv.serving_counts(session, p)) for p in live_posts(session, mid)]
     return render(request, "masjid/dashboard.html", masjid=sv.get_masjid(session, mid),
-                  pending=pending, nights=nights)
+                  pending=pending, nights=nights, live_posts=posts)
 
 
 # ---------------- Nights ----------------
@@ -153,3 +155,69 @@ def donation_reject(donation_id: int, request: Request, session: Session = Depen
     except sv.RuleError as e:
         flash(request, str(e), "danger")
     return go("/masjid/donations")
+
+
+# ---------------- Leftovers (RizqRelay) ----------------
+def live_posts(session: Session, mid: int) -> list[LeftoverPost]:
+    posts = session.exec(select(LeftoverPost).join(Night).where(Night.masjid_id == mid)).all()
+    return [p for p in posts if sv.post_is_live(session, p)]
+
+
+@router.get("/leftovers")
+def leftovers(request: Request, session: Session = Depends(get_session)):
+    mid = masjid_id(request)
+    sv.expire_reservations(session)
+    posts = session.exec(select(LeftoverPost).join(Night).where(Night.masjid_id == mid)
+                         .order_by(LeftoverPost.collect_by.desc())).all()
+    rows = []
+    for p in posts:
+        res = session.exec(select(Reservation).where(Reservation.post_id == p.id)
+                           .order_by(Reservation.id.desc())).all()
+        rows.append({"post": p, "c": sv.serving_counts(session, p), "live": sv.post_is_live(session, p),
+                     "can_reserve": sv.can_reserve(p), "reservations": res})
+    nights = session.exec(select(Night).where(Night.masjid_id == mid, Night.status != NightStatus.CANCELLED)
+                          .order_by(Night.date.desc())).all()
+    t = sv.now()
+    defaults = {"cooked": t, "reserve_by": t + timedelta(hours=1), "collect_by": t + timedelta(hours=2)}
+    return render(request, "masjid/leftovers.html", rows=rows, nights=nights, defaults=defaults)
+
+
+@router.post("/leftovers")
+def leftovers_post(request: Request, session: Session = Depends(get_session),
+                   night_id: int = Form(...), dish: str = Form(""), total_servings: int = Form(...),
+                   cooked_time: datetime = Form(...), pickup_place: str = Form(""),
+                   reserve_by: datetime = Form(...), collect_by: datetime = Form(...)):
+    mid = masjid_id(request)
+    try:
+        sv.create_post(session, mid, night_id=night_id, dish=dish, total_servings=total_servings,
+                       cooked_time=cooked_time, pickup_place=pickup_place,
+                       reserve_by=reserve_by, collect_by=collect_by)
+        flash(request, "Leftovers posted. Receivers nearby can reserve now.")
+    except sv.RuleError as e:
+        flash(request, str(e), "danger")
+    return go("/masjid/leftovers")
+
+
+@router.post("/leftovers/collect")
+def leftovers_collect(request: Request, session: Session = Depends(get_session), code: str = Form("")):
+    mid = masjid_id(request)
+    try:
+        r = sv.collect(session, mid, code)
+        flash(request, f"{r.code} collected: {r.servings} serving(s). Bismillah!")
+    except sv.RuleError as e:
+        flash(request, str(e), "danger")
+    return go("/masjid/leftovers")
+
+
+@router.post("/reservations/{rid}/extend")
+def reservation_extend(rid: int, request: Request, session: Session = Depends(get_session)):
+    mid = masjid_id(request)
+    r = session.get(Reservation, rid)
+    try:
+        if r is None or sv.post_masjid_id(session, session.get(LeftoverPost, r.post_id)) != mid:
+            raise sv.RuleError("Reservation not found.")
+        sv.give_extra_time(session, mid, r)
+        flash(request, f"{r.code} has 10 extra minutes.")
+    except sv.RuleError as e:
+        flash(request, str(e), "danger")
+    return go("/masjid/leftovers")

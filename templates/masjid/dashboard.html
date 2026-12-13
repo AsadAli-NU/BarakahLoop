@@ -14,7 +14,7 @@
   <div class="col-12 col-md-6">
     <a class="bl-card-link" href="/masjid/leftovers"><div class="bl-card h-100">
       <div class="bl-muted">Live leftover posts</div>
-      <div class="bl-stat mt-1">{{ live_posts|default([])|length }}</div>
+      <div class="bl-stat mt-1">{{ live_posts|length }}</div>
       <div class="mt-2">Share leftovers →</div>
     </div></a>
   </div>
@@ -34,5 +34,17 @@
   </div>
 {% else %}
   <div class="bl-card">{{ empty('🌙', 'No upcoming nights yet. Post one to start receiving sponsors.') }}</div>
+{% endfor %}
+
+<h2 class="h5 mt-4">Live leftover posts</h2>
+{% for p, c in live_posts %}
+  <a class="bl-card-link" href="/masjid/leftovers"><div class="bl-card">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+      <div><strong>{{ p.dish }}</strong> · 📍 {{ p.pickup_place }}<br><span class="small bl-muted">Collect by {{ p.collect_by|dt }}</span></div>
+      <div class="text-end"><strong>{{ c.public_left }}</strong> of {{ p.total_servings }} left<br><span class="small">{{ c.reserved }} reserved · {{ c.collected }} collected</span></div>
+    </div>
+  </div></a>
+{% else %}
+  <div class="bl-card">{{ empty('🍲', 'No live leftover posts. After iftar, share what is left.') }}</div>
 {% endfor %}
 {% endblock %}

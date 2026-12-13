@@ -3,14 +3,15 @@
 Every rule from the brief lives here, so the routes stay thin and the
 rules are easy to test with pytest.
 """
+import secrets
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlmodel import Session, func, select
+from sqlmodel import Session, func, select, text
 
 from models import (
-    ActivityLog, Donation, DonationStatus, Feedback, Masjid, Night, NightStatus,
-    Notification, User,
+    ActivityLog, ApprovedGroup, Donation, DonationStatus, Feedback, LeftoverPost,
+    Masjid, Night, NightStatus, Notification, Reservation, ReservationStatus, User,
 )
 
 PKT = ZoneInfo("Asia/Karachi")
@@ -336,4 +337,166 @@ def reject_donation(session: Session, donation: Donation, reason: str) -> None:
     notify(session, donation.donor_id,
            f"Your donation for {night.title} was rejected: {donation.reject_reason}")
     log(session, night.masjid_id, "Reject", f"{donor_label(session, donation)}: {donation.reject_reason}")
+    session.commit()
+
+
+# ================= Phase 5: RizqRelay (leftovers and reservations) =================
+MAX_SERVINGS = 5          # normal receiver
+MAX_SERVINGS_GROUP = 20   # Approved group phone
+EXTENSION_MINUTES = 10
+
+
+def clean_phone(phone: str) -> str:
+    """Keep digits only, so '0300-0000000' and '03000000000' match."""
+    return "".join(ch for ch in phone if ch.isdigit())
+
+
+def expire_reservations(session: Session) -> None:
+    """Reserved but not collected after collect_by -> Expired (servings go back to the masjid)."""
+    t = now()
+    for r in session.exec(select(Reservation).where(
+        Reservation.status == ReservationStatus.RESERVED, Reservation.collect_by <= t
+    )).all():
+        r.status = ReservationStatus.EXPIRED
+        session.add(r)
+    session.commit()
+
+
+def serving_counts(session: Session, post: LeftoverPost) -> dict:
+    """servings_left = total - Reserved - Collected (the brief's formula).
+
+    Servings of Expired reservations go back to the masjid, NOT the public feed,
+    so the public can only reserve public_left = servings_left - returned.
+    """
+    rows = session.exec(select(Reservation).where(Reservation.post_id == post.id)).all()
+    reserved = sum(r.servings for r in rows if r.status == ReservationStatus.RESERVED)
+    collected = sum(r.servings for r in rows if r.status == ReservationStatus.COLLECTED)
+    returned = sum(r.servings for r in rows if r.status == ReservationStatus.EXPIRED)
+    servings_left = post.total_servings - reserved - collected
+    return {"reserved": reserved, "collected": collected, "returned": returned,
+            "servings_left": servings_left, "public_left": max(servings_left - returned, 0)}
+
+
+def post_is_live(session: Session, post: LeftoverPost) -> bool:
+    """On the public feed until no servings are left or collect_by has passed."""
+    return serving_counts(session, post)["public_left"] > 0 and now() < post.collect_by
+
+
+def can_reserve(post: LeftoverPost) -> bool:
+    return now() < post.reserve_by
+
+
+def post_masjid_id(session: Session, post: LeftoverPost) -> int:
+    return session.get(Night, post.night_id).masjid_id
+
+
+def create_post(session: Session, masjid_id: int, *, night_id: int, dish: str, total_servings: int,
+                cooked_time: datetime, pickup_place: str, reserve_by: datetime,
+                collect_by: datetime) -> LeftoverPost:
+    night = session.get(Night, night_id)
+    if night is None or night.masjid_id != masjid_id:
+        raise RuleError("Choose one of your nights.")
+    if total_servings < 1:
+        raise RuleError("Servings must be at least 1.")
+    if not dish.strip() or not pickup_place.strip():
+        raise RuleError("Dish and pickup place are required.")
+    if reserve_by <= now():
+        raise RuleError("'Reserve by' must be in the future.")
+    if collect_by <= reserve_by:
+        raise RuleError("'Collect by' must be after 'Reserve by'.")
+    post = LeftoverPost(night_id=night_id, dish=dish.strip(), total_servings=total_servings,
+                        cooked_time=cooked_time, pickup_place=pickup_place.strip(),
+                        reserve_by=reserve_by, collect_by=collect_by)
+    session.add(post)
+    log(session, masjid_id, "Post leftovers", f"{total_servings} servings of {post.dish}")
+    session.commit()
+    session.refresh(post)
+    return post
+
+
+def is_approved_group(session: Session, phone: str) -> bool:
+    return any(clean_phone(g.phone) == phone for g in session.exec(select(ApprovedGroup)).all())
+
+
+def new_code(session: Session) -> str:
+    """A unique one-time code like BL-4821."""
+    while True:
+        code = f"BL-{secrets.randbelow(9000) + 1000}"
+        if session.exec(select(Reservation).where(Reservation.code == code)).first() is None:
+            return code
+
+
+def reserve(session: Session, post_id: int, phone: str, servings: int) -> Reservation:
+    """Reserve servings ATOMICALLY.
+
+    The first statement is a dummy UPDATE on the post row. In SQLite that takes the
+    database write lock, so a second request for the same food waits here until we
+    commit, and then re-checks servings_left. Only one of two requests for the
+    last servings can succeed; the other gets 'Not available'.
+    """
+    expire_reservations(session)
+    phone = clean_phone(phone)
+    if len(phone) < 10:
+        raise RuleError("Enter a valid phone number, e.g. 0300-1234567.")
+    limit = MAX_SERVINGS_GROUP if is_approved_group(session, phone) else MAX_SERVINGS
+    if servings < 1 or servings > limit:
+        raise RuleError(f"You can reserve 1 to {limit} servings.")
+
+    try:
+        # --- start of the locked transaction ---
+        session.exec(text("UPDATE leftoverpost SET total_servings = total_servings WHERE id = :id")
+                     .bindparams(id=post_id))
+        post = session.get(LeftoverPost, post_id, populate_existing=True)
+        if post is None or not can_reserve(post) or now() >= post.collect_by:
+            raise RuleError("Not available. Reservations for this food are closed.")
+        active = session.exec(select(Reservation).where(
+            Reservation.post_id == post_id, Reservation.phone == phone,
+            Reservation.status == ReservationStatus.RESERVED)).first()
+        if active:
+            raise RuleError(f"This phone already has an active reservation ({active.code}) for this food.")
+        if servings > serving_counts(session, post)["public_left"]:
+            raise RuleError("Not available. Someone reserved these servings just before you.")
+        r = Reservation(post_id=post_id, phone=phone, servings=servings, code=new_code(session),
+                        status=ReservationStatus.RESERVED, collect_by=post.collect_by, created_at=now())
+        session.add(r)
+        session.commit()  # --- releases the lock ---
+    except Exception:
+        session.rollback()
+        raise
+    session.refresh(r)
+    return r
+
+
+def collect(session: Session, masjid_id: int, code: str) -> Reservation:
+    """Masjid enters the receiver's code at pickup."""
+    expire_reservations(session)
+    code = code.strip().upper()
+    if code and not code.startswith("BL-"):
+        code = "BL-" + code
+    r = session.exec(select(Reservation).where(Reservation.code == code)).first()
+    if r is None or post_masjid_id(session, session.get(LeftoverPost, r.post_id)) != masjid_id:
+        raise RuleError(f"Code {code or '(empty)'} is not known.")
+    if r.status == ReservationStatus.COLLECTED:
+        raise RuleError(f"Code {code} was already collected.")
+    if r.status == ReservationStatus.EXPIRED:
+        raise RuleError(f"Code {code} has expired. The food was not collected in time.")
+    r.status = ReservationStatus.COLLECTED
+    session.add(r)
+    log(session, masjid_id, "Collect", f"{code}: {r.servings} servings")
+    session.commit()
+    return r
+
+
+def give_extra_time(session: Session, masjid_id: int, reservation: Reservation) -> None:
+    """'Give 10 extra minutes': works ONCE per reservation."""
+    expire_reservations(session)
+    session.refresh(reservation)
+    if reservation.status != ReservationStatus.RESERVED:
+        raise RuleError("Extra time can only be given to an active reservation.")
+    if reservation.extension_used:
+        raise RuleError("Extra time was already given once for this reservation.")
+    reservation.collect_by += timedelta(minutes=EXTENSION_MINUTES)
+    reservation.extension_used = True
+    session.add(reservation)
+    log(session, masjid_id, "Extra 10 minutes", f"{reservation.code}: collect by {reservation.collect_by:%I:%M %p}")
     session.commit()
