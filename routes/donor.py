@@ -1,6 +1,5 @@
 """Pages for the Donor role (acts as demo donor Omar)."""
 import uuid
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from sqlmodel import Session, select
@@ -9,9 +8,9 @@ import services as sv
 from database import get_session
 from models import Donation, DonationStatus, Masjid, Night, Notification
 from seed import SAMPLE_RECEIPT
-from web import flash, go, render, require_role
+from web import BASE_DIR, flash, go, render, require_role
 
-UPLOAD_DIR = Path("static/uploads")
+UPLOAD_DIR = BASE_DIR / "static" / "uploads"
 ALLOWED_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
 MAX_UPLOAD = 5 * 1024 * 1024  # 5 MB
 

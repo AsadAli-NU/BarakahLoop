@@ -1,15 +1,20 @@
 """Small helpers shared by all routes: templates, flash messages, roles."""
+from pathlib import Path
+
 from fastapi import Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-templates = Jinja2Templates(directory="templates")
+BASE_DIR = Path(__file__).resolve().parent  # folders work from any working directory
+templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 
 # ---------- Formatting helpers used inside templates ----------
 def fmt_dt(value):
     """12 Dec, 6:45 PM"""
-    return value.strftime("%d %b, %I:%M %p").replace(" 0", " ") if value else ""
+    if not value:
+        return ""
+    return f"{value.day} {value:%b}, {value.hour % 12 or 12}:{value:%M %p}"
 
 
 def fmt_date(value):
@@ -36,7 +41,8 @@ def flash(request: Request, message: str, kind: str = "success") -> None:
 def render(request: Request, name: str, **context):
     context["role"] = request.session.get("role")
     context["flashes"] = request.session.pop("flash", [])
-    return templates.TemplateResponse(request, name, context)
+    status_code = context.get("status_code", 200)
+    return templates.TemplateResponse(request, name, context, status_code=status_code)
 
 
 def go(url: str) -> RedirectResponse:

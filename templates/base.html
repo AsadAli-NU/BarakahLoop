@@ -52,6 +52,20 @@
   </div>
 </footer>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // Loading state: after a form is sent, disable its buttons so it is not sent twice.
+  document.addEventListener('submit', e => {
+    if (e.defaultPrevented) return;
+    e.target.querySelectorAll('button:not([type=button])').forEach(b => {
+      b.disabled = true; b.dataset.label = b.innerHTML;
+      b.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Please wait';
+    });
+  });
+  // If the page comes back from the browser cache, enable the buttons again.
+  window.addEventListener('pageshow', () => document.querySelectorAll('button[data-label]').forEach(b => {
+    b.disabled = false; b.innerHTML = b.dataset.label;
+  }));
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

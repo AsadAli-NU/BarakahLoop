@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Oops{% endblock %}
+{% block content %}
+<div class="bl-card mx-auto text-center" style="max-width: 520px">
+  <div class="bl-empty-icon" style="font-size: 2.5rem">🌙</div>
+  <h1 class="h4 mt-2">{{ message }}</h1>
+  <p class="bl-muted">Error {{ status_code }}</p>
+  <a href="/" class="btn btn-bl">Go to the home page</a>
+</div>
+{% endblock %}

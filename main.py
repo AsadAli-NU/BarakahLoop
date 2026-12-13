@@ -7,13 +7,15 @@ import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from routes import common, donor, masjid, receiver
 from seed import seed_if_empty
 from services import RuleError
-from web import WrongRole, flash, go
+from web import BASE_DIR, WrongRole, flash, go, render
 
 
 @asynccontextmanager
@@ -26,7 +28,7 @@ app = FastAPI(title="BarakahLoop", lifespan=lifespan)
 
 # Signed cookie session stores the chosen role (no passwords in this demo).
 app.add_middleware(SessionMiddleware, secret_key=os.environ.get("SESSION_SECRET", "dev-only-secret"))
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 app.include_router(common.router)
 for r in (masjid, donor, receiver):
@@ -37,6 +39,20 @@ for r in (masjid, donor, receiver):
 async def wrong_role_handler(request: Request, exc: WrongRole):
     flash(request, "Please choose the right role to open that page.", "warning")
     return go("/")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error_handler(request: Request, exc: StarletteHTTPException):
+    # Friendly page for "not found" and other HTTP errors.
+    message = "We could not find that page." if exc.status_code == 404 else "Something went wrong with that request."
+    return render(request, "error.html", message=message, status_code=exc.status_code)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    # A form was sent with a missing or wrong value (e.g. letters in a number box).
+    flash(request, "Please check the form: a value was missing or not valid.", "danger")
+    return go(request.headers.get("referer") or "/")
 
 
 @app.exception_handler(RuleError)

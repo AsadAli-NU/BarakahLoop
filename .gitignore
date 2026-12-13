@@ -6,3 +6,4 @@ static/uploads/*
 !static/uploads/.gitkeep
 .pytest_cache/
 .env
+.claude/
